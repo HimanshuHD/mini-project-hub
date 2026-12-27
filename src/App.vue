@@ -1,0 +1,235 @@
+<script setup>
+import { ref, computed, onUnmounted } from "vue";
+import {
+  Plus,
+  Search,
+  ArrowUpRight,
+  Archive,
+  X,
+  RotateCw,
+  Trash2,
+  Download,
+} from "lucide-vue-next";
+import { request } from "./api";
+const list = ref([]),
+  query = ref(""),
+  error = ref(""),
+  modal = ref(),
+  file = ref(),
+  name = ref(""),
+  busy = ref(false),
+  id = ref(),
+  mode = ref("Preview");
+const selected = computed(() => list.value.find((p) => p.id === id.value));
+const shown = computed(() =>
+  list.value.filter((p) =>
+    p.name.toLowerCase().includes(query.value.trim().toLowerCase()),
+  ),
+);
+const pending = (p) => ["Queued", "Building", "New"].includes(p.status);
+let timer,
+  seq = 0;
+async function refresh() {
+  clearTimeout(timer);
+  const token = ++seq;
+  try {
+    const data = await request();
+    if (token === seq) list.value = data.sort((a, b) => b.created - a.created);
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    if (token === seq)
+      timer = setTimeout(refresh, list.value.some(pending) ? 700 : 10000);
+  }
+}
+refresh();
+onUnmounted(() => {
+  seq++;
+  clearTimeout(timer);
+});
+function open(p) {
+  error.value = "";
+  id.value = p?.id;
+  mode.value = p?.url ? "Preview" : "Build log";
+  file.value = null;
+  name.value = "";
+  modal.value.showModal();
+}
+function choose(f) {
+  if (!f) return;
+  file.value = f;
+  name.value = f.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+}
+async function act(action, p) {
+  error.value = "";
+  busy.value = true;
+  try {
+    if (action === "import") {
+      if (
+        !file.value ||
+        !/\.zip$/i.test(file.value.name) ||
+        file.value.size > 52428800
+      )
+        throw Error("Select a ZIP up to 50 MB.");
+      await request(
+        "?name=" + encodeURIComponent(name.value),
+        "POST",
+        file.value,
+      );
+      query.value = "";
+      modal.value.close();
+    } else if (action === "delete") {
+      if (!confirm("Delete " + p.name + " and its local files?")) return;
+      await request(p.id, "DELETE");
+      modal.value.close();
+    } else if (action === "build") {
+      await request(p.id + "/build", "POST");
+      mode.value = "Build log";
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await request(p.id + "/dist"));
+      a.download = p.name + "-dist.zip";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+    await refresh();
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+<template>
+  <header>
+    <nav>
+      <img src="/mark.svg" width="29" alt="" />Mini Project Hub
+      <small>● &nbsp; Local workspace</small>
+    </nav>
+  </header>
+  <main>
+    <section>
+      <h1>
+        Projects <span>{{ list.length }}</span>
+      </h1>
+      <button class="primary" @click="open()"><Plus />Import ZIP</button>
+    </section>
+    <label class="search"
+      ><Search /><input
+        type="search"
+        placeholder="Search projects"
+        v-model="query"
+    /></label>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <div class="grid">
+      <button class="card" v-for="p in shown" :key="p.id" @click="open(p)">
+        <div class="shot">
+          <iframe
+            v-if="p.url"
+            :src="p.url"
+            :key="p.version"
+            loading="lazy"
+            inert
+            tabindex="-1"
+            sandbox="allow-scripts allow-same-origin"
+            :title="p.name"
+          ></iframe
+          ><template v-else>{{ p.status }} · View build log</template>
+        </div>
+        <section>
+          <strong>{{ p.name }}</strong
+          ><ArrowUpRight />
+        </section>
+        <section class="meta">
+          {{ p.stack }} {{ p.sample ? " · Sample" : ""
+          }}<b :class="p.status">● {{ p.status }}</b>
+        </section>
+      </button>
+    </div>
+    <p v-if="!shown.length">
+      {{ query ? "No matching projects." : "Import a ZIP to get started." }}
+    </p>
+  </main>
+  <dialog
+    ref="modal"
+    :class="{ wide: selected }"
+    @close="
+      id = null;
+      error = '';
+    "
+  >
+    <section>
+      <h2>{{ selected?.name || "Import project" }}</h2>
+      <button aria-label="Close" @click="modal.close()"><X /></button>
+    </section>
+    <template v-if="selected">
+      <footer>
+        <button
+          v-for="tab in ['Preview', 'Build log']"
+          :class="{ primary: mode === tab }"
+          @click="mode = tab"
+        >
+          {{ tab }}</button
+        ><a
+          v-if="selected.url"
+          :href="selected.url"
+          target="_blank"
+          rel="noopener"
+          >Open tab <ArrowUpRight
+        /></a>
+      </footer>
+      <iframe
+        v-if="mode === 'Preview' && selected.url"
+        :key="selected.version"
+        :src="selected.url"
+        sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
+        title="Interactive preview"
+      ></iframe>
+      <pre v-else
+        >{{ selected.status }} · {{ selected.duration || 0 }} ms
+{{ selected.log }}</pre>
+      <footer>
+        <button
+          :disabled="busy || pending(selected)"
+          @click="act('build', selected)"
+        >
+          <RotateCw />Rebuild</button
+        ><a
+          :href="'/api/' + selected.id + '/source'"
+          :download="selected.name + '.zip'"
+          >Source ZIP</a
+        ><button v-if="selected.url" @click="act('dist', selected)">
+          <Download />Build ZIP</button
+        ><button
+          aria-label="Delete project"
+          :disabled="busy || pending(selected)"
+          @click="act('delete', selected)"
+        >
+          <Trash2 />
+        </button>
+      </footer>
+    </template>
+    <form v-else @submit.prevent="act('import')">
+      <label
+        class="drop"
+        @dragover.prevent
+        @drop.prevent="choose($event.dataTransfer.files[0])"
+        ><Archive />{{ file?.name || "Drop ZIP here or click to browse"
+        }}<input
+          hidden
+          type="file"
+          accept=".zip"
+          @change="choose($event.target.files[0])"
+      /></label>
+      Project name<input required maxlength="80" v-model="name" />
+      <p>
+        Trusted projects only. Vue, JavaScript or static HTML with index.html.
+        Maximum 50 MB.
+      </p>
+      <button class="primary" :disabled="busy || !file">
+        {{ busy ? "Importing…" : "Import and build" }}
+      </button>
+    </form>
+    <p role="alert" v-if="error">{{ error }}</p>
+  </dialog>
+</template>
