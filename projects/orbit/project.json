@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "orbit",
+  "title": "Orbit Lab",
+  "description": "Click the canvas to change the orbit pattern.",
+  "order": 20,
+  "version": "1.0.0",
+  "stack": "JavaScript",
+  "runtime": "vite",
+  "entry": "index.html",
+  "visibility": "listed",
+  "files": [
+    "index.html",
+    "main.js",
+    "package.json",
+    "README.md",
+    "package-lock.json"
+  ]
+}

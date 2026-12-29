@@ -24,7 +24,10 @@ const list = ref([]),
 const selected = computed(() => list.value.find((p) => p.id === id.value));
 const shown = computed(() =>
   list.value.filter((p) =>
-    p.name.toLowerCase().includes(query.value.trim().toLowerCase()),
+    [p.name, p.description, p.stack]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.value.trim().toLowerCase()),
   ),
 );
 const pending = (p) => ["Queued", "Building", "New"].includes(p.status);
@@ -35,7 +38,10 @@ async function refresh() {
   const token = ++seq;
   try {
     const data = await request();
-    if (token === seq) list.value = data.sort((a, b) => b.created - a.created);
+    if (token === seq)
+      list.value = data.sort(
+        (a, b) => (a.order ?? -1) - (b.order ?? -1) || b.created - a.created,
+      );
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -144,6 +150,7 @@ async function act(action, p) {
         <section>
           <strong>{{ p.name }}</strong><ArrowUpRight />
         </section>
+        <p v-if="p.description" class="summary">{{ p.description }}</p>
         <section class="meta">
           {{ p.stack }} {{ p.sample ? " · Sample" : ""
           }}<b :class="p.status">● {{ p.status }}</b>
@@ -166,7 +173,10 @@ async function act(action, p) {
       <h2>{{ selected?.name || "Import project" }}</h2>
       <button aria-label="Close" @click="modal.close()"><X /></button>
     </section>
-    <template v-if="selected">
+    <template v-if="selected"
+      ><p v-if="selected.description">
+        {{ selected.description }} · {{ selected.release }}
+      </p>
       <footer>
         <button
           v-for="tab in pages ? ['Preview'] : ['Preview', 'Build log']"
@@ -210,7 +220,7 @@ async function act(action, p) {
           <Download />Build ZIP</button
         ><button
           aria-label="Delete project"
-          v-if="!pages"
+          v-if="!pages && !selected.sample"
           :disabled="busy || pending(selected)"
           @click="act('delete', selected)"
         >
@@ -242,3 +252,11 @@ async function act(action, p) {
     <p role="alert" v-if="error">{{ error }}</p>
   </dialog>
 </template>
+
+<style scoped>
+.summary {
+  margin: 8px 18px;
+  text-align: left;
+  font-size: 14px;
+}
+</style>
