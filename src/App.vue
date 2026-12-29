@@ -11,6 +11,7 @@ import {
   Download,
 } from "lucide-vue-next";
 import { request } from "./api";
+const pages = import.meta.env.MODE === "pages";
 const list = ref([]),
   query = ref(""),
   error = ref(""),
@@ -38,7 +39,7 @@ async function refresh() {
   } catch (e) {
     error.value = e.message;
   } finally {
-    if (token === seq)
+    if (!pages && token === seq)
       timer = setTimeout(refresh, list.value.some(pending) ? 700 : 10000);
   }
 }
@@ -104,7 +105,9 @@ async function act(action, p) {
   <header>
     <nav>
       <img src="/mark.svg" width="29" alt="" />Mini Project Hub
-      <small>● &nbsp; Local workspace</small>
+      <small
+        >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
+      >
     </nav>
   </header>
   <main>
@@ -112,7 +115,9 @@ async function act(action, p) {
       <h1>
         Projects <span>{{ list.length }}</span>
       </h1>
-      <button class="primary" @click="open()"><Plus />Import ZIP</button>
+      <button v-if="!pages" class="primary" @click="open()">
+        <Plus />Import ZIP
+      </button>
     </section>
     <label class="search"
       ><Search /><input
@@ -137,8 +142,7 @@ async function act(action, p) {
           ><template v-else>{{ p.status }} · View build log</template>
         </div>
         <section>
-          <strong>{{ p.name }}</strong
-          ><ArrowUpRight />
+          <strong>{{ p.name }}</strong><ArrowUpRight />
         </section>
         <section class="meta">
           {{ p.stack }} {{ p.sample ? " · Sample" : ""
@@ -147,7 +151,7 @@ async function act(action, p) {
       </button>
     </div>
     <p v-if="!shown.length">
-      {{ query ? "No matching projects." : "Import a ZIP to get started." }}
+      {{ query ? "No matching projects." : "No projects available." }}
     </p>
   </main>
   <dialog
@@ -165,12 +169,11 @@ async function act(action, p) {
     <template v-if="selected">
       <footer>
         <button
-          v-for="tab in ['Preview', 'Build log']"
+          v-for="tab in pages ? ['Preview'] : ['Preview', 'Build log']"
           :class="{ primary: mode === tab }"
           @click="mode = tab"
         >
-          {{ tab }}</button
-        ><a
+          {{ tab }}</button><a
           v-if="selected.url"
           :href="selected.url"
           target="_blank"
@@ -190,18 +193,24 @@ async function act(action, p) {
 {{ selected.log }}</pre>
       <footer>
         <button
+          v-if="!pages"
           :disabled="busy || pending(selected)"
           @click="act('build', selected)"
         >
           <RotateCw />Rebuild</button
         ><a
-          :href="'/api/' + selected.id + '/source'"
+          :href="
+            pages
+              ? './' + selected.id + '.zip'
+              : '/api/' + selected.id + '/source'
+          "
           :download="selected.name + '.zip'"
           >Source ZIP</a
         ><button v-if="selected.url" @click="act('dist', selected)">
           <Download />Build ZIP</button
         ><button
           aria-label="Delete project"
+          v-if="!pages"
           :disabled="busy || pending(selected)"
           @click="act('delete', selected)"
         >
