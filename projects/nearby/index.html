@@ -1,0 +1,208 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Nearby • Wi-Fi sharing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#182541;font:16px/1.5 system-ui}main{max-width:870px;margin:auto;padding:24px 16px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-size:23px;font-weight:750;margin-bottom:26px}small,p,summary{font-size:14px;color:#55627a}small{background:#e0f3ec;color:#11644b;border-radius:22px;padding:7px 14px}section,article{background:white;padding:22px;border-radius:20px;border:1px solid #dee3ee;margin:14px 0;overflow-wrap:anywhere}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(26px,5vw,38px);letter-spacing:-1.2px}h2{font-size:18px}button,input,a{font:inherit;padding:11px 15px;border-radius:12px;background:#edf0f8;color:#263451;border:1px solid transparent;max-width:100%}button,a,summary{cursor:pointer;font-weight:600}button:hover,a:hover{border-color:#5162ed}button:disabled{opacity:.5;cursor:default}.primary,a,.chosen{background:#4353d9;color:white}#drop{background:#eef0ff;border:2px dashed #adb7f5;text-align:center;padding:26px 10px;border-radius:16px;margin:16px 0}#devices{display:flex;gap:8px;flex-wrap:wrap}progress{width:100%;accent-color:#4353d9;height:16px}article button,a{display:inline-block;margin:6px 6px 0 0}#link{width:100%;font-size:13px}#notice{color:#a33818}summary{padding:8px 0}label{font-size:14px}#history{margin-top:24px}
+textarea{display:block;width:100%;border:1px solid #bbc4d9;border-radius:10px;padding:10px;margin:8px 0}#manual button{margin-bottom:12px}</style>
+<main><header><span style="color:#4353d9">◉ &nbsp;Nearby</span><small id=status role=status>Connecting…</small></header>
+<h1>Share over Wi-Fi</h1><p>Keep both tabs open until the transfer finishes.</p>
+<section><div class=row><label>This device &nbsp; <input id=nick maxlength=24 size=17></label><details id="invite"><summary>+ Connect a device</summary><p>Open this private link on the same Wi-Fi. If using localhost, use the Wi-Fi address printed in the terminal instead.</p><input readonly id=link aria-label="Room link" onclick="this.select()"></details></div></section>
+<section id="manual" hidden>
+<h2>Pair without a server</h2>
+<p>Sender: add files and press Send files. Share the offer below privately with the receiver. Receiver: paste the offer and press Apply. Send the resulting answer back for the sender to apply. Repeat for each batch.</p>
+<label>Your code<textarea id="out" readonly rows="3" onclick="this.select()"></textarea></label>
+<button id="copy">Copy code</button>
+<label>Code from the other device<textarea id="input" rows="3"></textarea></label>
+<button id="apply">Apply code</button>
+<p id="hint" role="status"></p>
+<p>For automatic discovery, run node server.mjs on one computer and open its printed Wi-Fi link on all devices.</p>
+</section><section id="picker"><h2 id=count>1 &nbsp; Choose a device</h2><div id=devices></div></section>
+<section><h2>2 &nbsp; Choose files</h2><div id=drop><button id=pick>＋ Add files</button><input type=file multiple hidden id=files><p style="margin:10px 0 0">or drop here · up to 256 MiB per batch</p></div>
+<div id=list></div><div class=row><span id=total></span><button class=primary disabled id=send>Send files ↗</button></div><p id=notice role=alert></p></section>
+<div id=history><h2>Transfers</h2><p id=empty>Incoming requests and sent files will appear here.</p></div></main>
+<script type=module>
+const $=id=>document.getElementById(id)
+const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+const id=random(),key=location.hash.slice(1),limit=256*1024**2
+let peers=[],selected='',queue=[],active=null,online=false
+$('nick').value=(/Android|iPhone/.test(navigator.userAgent)?'Phone':'Computer')
+try{ $('nick').value=localStorage.nick||$('nick').value }catch{}
+$('nick').onchange=()=>{try{localStorage.nick=$('nick').value}catch{}}
+$('link').value=location.href
+const name=()=>($('nick').value.trim()||'Device')+' · '+id.slice(0,4)
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB'
+const sum=q=>q.reduce((a,f)=>a+f.size,0)
+function el(parent,tag,label,action){
+ const node=document.createElement(tag);node.textContent=label
+ if(action)node.onclick=action
+ parent.append(node);return node
+}
+function render(){
+ $('devices').replaceChildren()
+ if(!peers.length)el($('devices'),'p','Waiting for devices. Open “Connect a device” above to invite one.')
+ for(const p of peers)el($('devices'),'button',p.name,()=>{selected=p.id;render()}).className=p.id===selected?'chosen':''
+ $('list').replaceChildren()
+ queue.forEach((f,i)=>{
+ const r=el($('list'),'div','');r.className='row'
+ el(r,'span',f.name+' · '+size(f.size));el(r,'button','Remove',()=>{queue.splice(i,1);render()})
+ })
+ $('total').textContent=queue.length+' files · '+size(sum(queue))
+ $('send').disabled=!!active||!online||!queue.length||!peers.some(p=>p.id===selected)
+}
+function add(files){
+ const next=queue.concat([...files])
+ if(sum(next)>limit||next.length>50){$('notice').textContent='Selection exceeds 50 files or 256 MiB. Try a smaller batch.';return}
+ $('notice').textContent='';queue=next;render()
+}
+$('pick').onclick=()=>$('files').click()
+$('files').onchange=e=>{add(e.target.files);e.target.value=''}
+window.ondragover=e=>e.preventDefault()
+window.ondrop=e=>{e.preventDefault();add(e.dataTransfer.files)}
+async function api(payload={}){
+ const r=await fetch('/',{method:'POST',headers:{Authorization:key},body:JSON.stringify({id,name:name(),...payload}),signal:AbortSignal.timeout(6000)})
+ if(!r.ok)throw Error()
+ return r.json()
+}
+async function poll(){
+ try{
+ const {devices,messages}=await api()
+ const changed=!online||JSON.stringify(devices)!==JSON.stringify(peers)
+ peers=devices;online=true;$('status').textContent='● Online · '+peers.length+' nearby'
+ if(changed)render()
+ for(const {from,data} of messages){
+ if(data.offer){
+ if(active)api({to:from,data:{busy:true}}).catch(()=>{})
+ else start(from,null,data.offer)
+ }else if(active?.peer===from){
+ if(data.busy)active.finish('Device busy. Try again.')
+ else if(data.answer)active.pc.setRemoteDescription(data.answer).catch(active.fail)
+ }
+ }
+ }catch{online=false;$('status').textContent='Reconnecting…';render()}
+ setTimeout(poll,900)
+}
+if(key)poll()
+else {
+ online=true
+ selected='manual'
+ peers=[{id:selected,name:'Paired browser'}]
+ $('invite').hidden=$('picker').hidden=true
+ $('manual').hidden=false
+ $('status').textContent='Manual pairing'
+ $('copy').onclick=async()=>{
+   $('out').select()
+   try{await navigator.clipboard.writeText($('out').value);$('hint').textContent='Code copied'}
+   catch{$('hint').textContent='Use Copy on the selected text.'}
+ }
+ $('apply').onclick=async()=>{
+   try{
+     const desc=JSON.parse($('input').value.trim())
+     if(typeof desc.sdp!=='string'||desc.sdp.length>64000)throw Error()
+     if(desc.type==='offer'&&!active)await start('manual',null,desc)
+     else if(desc.type==='answer'&&active?.pc.signalingState==='have-local-offer'){
+       await active.pc.setRemoteDescription(desc)
+       $('hint').textContent='Answer applied. Connecting…'
+     }else throw Error()
+     $('input').value=''
+   }catch{$('hint').textContent='Check the code and pairing order.'}
+ }
+}
+$('send').onclick=()=>{const batch=queue;queue=[];start(selected,batch)}
+async function start(peer,batch,offer){
+ const pc=new RTCPeerConnection({iceServers:[]})
+ const card=document.createElement('article');$('empty').hidden=true;$('history').after(card)
+ const who=peers.find(p=>p.id===peer)?.name||'Device'
+ el(card,'h2',(batch?'Sending to ':'From ')+who)
+ const info=el(card,'p','Connecting…'),bar=el(card,'progress',''),stats=el(card,'p',''),controls=el(card,'div','')
+ bar.max=1;bar.value=0
+ let ch,meta=batch?.map(({name,size})=>({name,size})),index=0,bytes=0,parts=[],received=[],since,done=false,accepted=false,timer
+ const fail=()=>finish('Connection interrupted. Check Wi-Fi and retry.')
+ function timeout(ms=45000){clearTimeout(timer);timer=setTimeout(fail,ms)}
+ function finish(message,success=false){
+ if(done)return
+ if(!key){$('out').value='';$('hint').textContent=message}
+ done=true;clearTimeout(timer);active=null;info.textContent=message;controls.replaceChildren()
+ if(!success&&batch)el(controls,'button','Retry',()=>{if(!active&&online){controls.replaceChildren();start(peer,batch)}})
+ if(!success||batch)pc.close()
+ else setTimeout(()=>pc.close(),3000)
+ parts=[];render()
+ }
+ active={peer,pc,finish,fail};render();timeout(key?45000:300000)
+ const cancel=()=>{if(ch?.readyState==='open')ch.send('cancel');finish('Cancelled')}
+ el(controls,'button','Cancel',cancel)
+ function update(){
+ const total=sum(meta),rate=bytes/Math.max(.05,(performance.now()-since)/1000)
+ bar.value=total?bytes/total:1
+ stats.textContent=Math.floor(bar.value*100)+'% · '+size(bytes)+' / '+size(total)+' · '+size(rate)+'/s · '+(rate?Math.ceil((total-bytes)/rate):0)+'s left'
+ timeout()
+ }
+ async function sendFiles(){
+ since=performance.now()
+ for(const f of batch){
+ info.textContent=f.name
+ for(let offset=0;offset<f.size;offset+=65536){
+ const buf=await f.slice(offset,offset+65536).arrayBuffer()
+ if(ch.bufferedAmount>2097152)await new Promise(resolve=>{ch.onbufferedamountlow=resolve;ch.onclose=()=>{resolve();fail()}})
+ if(done)return
+ ch.send(buf);bytes+=buf.byteLength;update()
+ }
+ ch.send('end')
+ }
+ info.textContent='Waiting for receipt…'
+ }
+ function bind(channel){
+ ch=channel;ch.binaryType='arraybuffer';ch.bufferedAmountLowThreshold=524288
+ ch.onclose=fail;ch.onerror=fail
+ ch.onopen=()=>{timeout(120000);if(batch){info.textContent='Waiting for approval · '+size(sum(meta));ch.send(JSON.stringify(meta))}}
+ ch.onmessage=({data})=>{
+ if(done)return
+ try{
+ if(data==='cancel')return finish('Cancelled by other device')
+ if(batch){
+ if(data==='accept'&&!accepted){accepted=true;sendFiles().catch(fail)}
+ else if(data==='received'&&accepted){bar.value=1;finish('Delivered · '+batch.length+' files',true)}
+ else fail()
+ return
+ }
+ if(!meta){
+ meta=JSON.parse(data)
+ if(!Array.isArray(meta)||!meta.length||meta.length>50||meta.some(f=>typeof f.name!=='string'||!Number.isSafeInteger(f.size)||f.size<0)||sum(meta)>limit)return fail()
+ info.textContent=meta.map(f=>f.name).join(', ')+' · '+size(sum(meta))
+ controls.replaceChildren()
+ el(controls,'button','Accept',()=>{accepted=true;since=performance.now();timeout();controls.replaceChildren();el(controls,'button','Cancel',cancel);ch.send('accept')}).className='primary'
+ el(controls,'button','Decline',cancel);card.scrollIntoView({behavior:'smooth'});return
+ }
+ if(!accepted)return fail()
+ const f=meta[index]
+ info.textContent=f.name
+ if(data==='end'){
+ const blob=new Blob(parts);if(blob.size!==f.size)return fail()
+ received.push(blob);parts=[];index++;update()
+ if(index===meta.length){
+ ch.send('received');finish('Received · Save each file below',true)
+ const urls=received.map((blob,i)=>{
+ const a=el(controls,'a','Save '+meta[i].name);a.download=meta[i].name
+ return a.href=URL.createObjectURL(blob)
+ })
+ el(controls,'button','Dismiss',()=>{urls.forEach(u=>URL.revokeObjectURL(u));card.remove()})
+ }
+ }else{
+ if(!(data instanceof ArrayBuffer)||bytes+data.byteLength>limit)return fail()
+ parts.push(data);bytes+=data.byteLength;update()
+ }
+ }catch{fail()}
+ }
+ }
+ try{
+ if(batch)bind(pc.createDataChannel('files'))
+ else{pc.ondatachannel=e=>bind(e.channel);await pc.setRemoteDescription(offer)}
+ await pc.setLocalDescription()
+ if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{pc.onicecandidate=e=>{if(!e.candidate)resolve()};setTimeout(resolve,4000)})
+ if(!done&&!key){
+   $('out').value=JSON.stringify(pc.localDescription)
+   $('hint').textContent=batch?'Offer ready. Send it privately and apply the answer here.':'Answer ready. Send it back to the sender.'
+   $('manual').scrollIntoView({behavior:'smooth'})
+ }else if(!done)await api({to:peer,data:{[batch?'offer':'answer']:pc.localDescription}})
+ }catch{fail()}
+}
+render()
+</script></html>

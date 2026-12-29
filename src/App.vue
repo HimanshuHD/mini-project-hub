@@ -27,6 +27,9 @@ const shown = computed(() =>
     p.name.toLowerCase().includes(query.value.trim().toLowerCase()),
   ),
 );
+const showNearby = computed(() =>
+  "nearby wi-fi file sharing".includes(query.value.trim().toLowerCase()),
+);
 const pending = (p) => ["Queued", "Building", "New"].includes(p.status);
 let timer,
   seq = 0;
@@ -113,7 +116,7 @@ async function act(action, p) {
   <main>
     <section>
       <h1>
-        Projects <span>{{ list.length }}</span>
+        Projects <span>{{ list.length + 1 }}</span>
       </h1>
       <button v-if="!pages" class="primary" @click="open()">
         <Plus />Import ZIP
@@ -127,6 +130,20 @@ async function act(action, p) {
     /></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <div class="grid">
+      <article v-if="showNearby" class="card nearby">
+        <a
+          class="shot"
+          href="./projects/nearby/index.html"
+          target="_blank"
+          rel="noopener"
+          >↗ Open Nearby</a
+        >
+        <section>
+          <strong>Nearby</strong
+          ><a href="./nearby.zip" download="nearby.zip">Export ZIP</a>
+        </section>
+        <section class="meta">Wi-Fi file sharing · Standalone</section>
+      </article>
       <button class="card" v-for="p in shown" :key="p.id" @click="open(p)">
         <div class="shot">
           <iframe
@@ -150,7 +167,7 @@ async function act(action, p) {
         </section>
       </button>
     </div>
-    <p v-if="!shown.length">
+    <p v-if="!shown.length && !showNearby">
       {{ query ? "No matching projects." : "No projects available." }}
     </p>
   </main>
@@ -242,3 +259,19 @@ async function act(action, p) {
     <p role="alert" v-if="error">{{ error }}</p>
   </dialog>
 </template>
+
+<style scoped>
+.nearby .shot {
+  display: grid;
+  place-items: center;
+  background: #e5ebff;
+  color: #343fa1;
+  font-weight: 700;
+}
+.nearby a {
+  text-decoration: none;
+}
+.nearby a:hover {
+  text-decoration: underline;
+}
+</style>

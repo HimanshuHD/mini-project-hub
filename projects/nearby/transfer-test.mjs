@@ -1,0 +1,86 @@
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+const script = readFileSync("index.html", "utf8")
+  .split("<script type=module>")[1]
+  .split("</script>")[0];
+class Element {
+  children = [];
+  append(e) {
+    this.children.push(e);
+  }
+  after(e) {
+    this.card = e;
+  }
+  replaceChildren() {
+    this.children = [];
+  }
+  scrollIntoView() {}
+}
+class Peer {
+  iceGatheringState = "complete";
+  createDataChannel() {
+    return (this.channel = {});
+  }
+  setLocalDescription() {}
+  setRemoteDescription() {
+    this.ondatachannel({ channel: (this.channel = {}) });
+  }
+  close() {}
+}
+const blobs = [];
+function client() {
+  const nodes = {};
+  const ctx = vm.createContext({
+    window: {},
+    crypto,
+    location: { hash: "" },
+    localStorage: {},
+    navigator: { userAgent: "" },
+    document: {
+      getElementById: (id) => (nodes[id] ??= new Element()),
+      createElement: () => new Element(),
+    },
+    RTCPeerConnection: Peer,
+    fetch: async () => ({ ok: true, json: () => ({}) }),
+    AbortSignal,
+    ArrayBuffer,
+    Blob,
+    performance,
+    setTimeout,
+    clearTimeout,
+    URL: { createObjectURL: (b) => blobs.push(b) },
+  });
+  vm.runInContext(script, ctx);
+  return {
+    run: (s) => vm.runInContext(s, ctx),
+    controls: () => nodes.history.card.children.at(-1).children,
+  };
+}
+const a = client(),
+  b = client();
+const input = randomBytes(4000000);
+await a.run("start")("b", [
+  new File([input], "file.bin"),
+  new File([], "empty"),
+]);
+await b.run("start")("a", null, {});
+const x = a.run("active.pc.channel"),
+  y = b.run("active.pc.channel");
+x.send = (data) => queueMicrotask(() => y.onmessage({ data }));
+y.send = (data) => queueMicrotask(() => x.onmessage({ data }));
+x.onopen();
+y.onopen();
+await Promise.resolve();
+assert.equal(blobs.length, 0);
+b.controls()[0].onclick();
+for (let i = 0; i < 100 && !blobs.length; i++)
+  await new Promise((r) => setTimeout(r, 10));
+assert.equal(blobs.length, 2);
+assert.deepEqual(Buffer.from(await blobs[0].arrayBuffer()), input);
+assert.equal(blobs[1].size, 0);
+assert.equal(a.run("active"), null);
+console.log(
+  "Simulated batch passed, including byte comparison and empty file.",
+);
