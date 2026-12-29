@@ -1,3 +1,4 @@
+import { gallery } from "./gallery.js";
 import { build } from "vite";
 import { mkdir, writeFile, mkdtemp, rm, access } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -47,6 +48,7 @@ try {
       created: projects.length,
     });
   }
+  await gallery(projects);
   await writeFile("dist/projects.json", JSON.stringify(projects));
 } finally {
   await rm(work, { recursive: true, force: true });
