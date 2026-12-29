@@ -1,7 +1,7 @@
 import * as esbuild from "esbuild-wasm";
 import wasmURL from "esbuild-wasm/esbuild.wasm?url";
 import vue from "vue/dist/vue.esm-browser.prod.js?raw";
-import pinia from "../../node_modules/pinia/dist/pinia.mjs?raw";
+import pinia from "pinia?raw";
 import { bundle, resolveFile } from "./bundle";
 import { strFromU8, strToU8 } from "fflate";
 import { lookup } from "mrmime";

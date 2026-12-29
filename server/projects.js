@@ -64,7 +64,7 @@ async function compile(p) {
       },
     );
     p.log = (stdout + "\n" + stderr).trim();
-    p.stack = stdout.match(/Stack: (.+)/)?.[1] || "HTML";
+    if (!p.catalogId) p.stack = stdout.match(/Stack: (.+)/)?.[1] || "HTML";
     p.version = version;
     p.status = "Ready";
   } catch (e) {

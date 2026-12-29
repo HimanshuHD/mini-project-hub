@@ -12,8 +12,7 @@ import {
 } from "lucide-vue-next";
 import { request } from "./api";
 const pages = import.meta.env.MODE === "pages";
-import Runner from "./runner/Runner.vue";
-const runner = ref();
+
 const list = ref([]),
   query = ref(""),
   error = ref(""),
@@ -23,10 +22,13 @@ const list = ref([]),
   busy = ref(false),
   id = ref(),
   mode = ref("Preview");
+const importer = computed(() =>
+  list.value.find((p) => p.externalImport && p.url),
+);
 const selected = computed(() => list.value.find((p) => p.id === id.value));
 const shown = computed(() =>
   list.value.filter((p) =>
-    [p.name, p.description, p.stack]
+    [p.name, p.description, p.stack, ...(p.tags || [])]
       .join(" ")
       .toLowerCase()
       .includes(query.value.trim().toLowerCase()),
@@ -116,16 +118,16 @@ async function act(action, p) {
       <small
         >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
       >
-      <button
-        v-if="pages"
+      <a
+        v-if="importer"
         style="margin-left: auto"
         class="primary"
         title="Add project"
         aria-label="Add project"
-        @click="runner.open(true)"
+        :href="importer.url + '?add=1'"
       >
         <Plus />
-      </button>
+      </a>
     </nav>
   </header>
   <main>
@@ -134,7 +136,7 @@ async function act(action, p) {
         Projects <span>{{ list.length }}</span>
       </h1>
       <button v-if="!pages" class="primary" @click="open()">
-        <Plus />Import ZIP
+        <Plus />Preview ZIP
       </button>
     </section>
     <label class="search"
@@ -145,7 +147,6 @@ async function act(action, p) {
     /></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <div class="grid">
-      <Runner v-if="pages" ref="runner" :query="query" />
       <button class="card" v-for="p in shown" :key="p.id" @click="open(p)">
         <div class="shot">
           <iframe
@@ -163,14 +164,21 @@ async function act(action, p) {
         <section>
           <strong>{{ p.name }}</strong><ArrowUpRight />
         </section>
+        <div v-if="p.tags?.length" class="tags">
+          <span
+            v-for="tag in p.tags"
+            :key="tag"
+            :class="{ required: tag.toLowerCase() === 'required' }"
+            >{{ tag }}</span
+          >
+        </div>
         <p v-if="p.description" class="summary">{{ p.description }}</p>
         <section class="meta">
-          {{ p.stack }} {{ p.sample ? " · Sample" : ""
-          }}<b :class="p.status">● {{ p.status }}</b>
+          {{ p.stack }}<b :class="p.status">● {{ p.status }}</b>
         </section>
       </button>
     </div>
-    <p v-if="!pages && !shown.length">
+    <p v-if="!shown.length">
       {{ query ? "No matching projects." : "No projects available." }}
     </p>
   </main>
@@ -255,8 +263,8 @@ async function act(action, p) {
       /></label>
       Project name<input required maxlength="80" v-model="name" />
       <p>
-        Trusted projects only. Vue, JavaScript or static HTML with index.html.
-        Maximum 50 MB.
+        Local preview only. Use + to test and add a project to the catalog.
+        Trusted ZIPs with index.html only. Maximum 50 MB.
       </p>
       <button class="primary" :disabled="busy || !file">
         {{ busy ? "Importing…" : "Import and build" }}

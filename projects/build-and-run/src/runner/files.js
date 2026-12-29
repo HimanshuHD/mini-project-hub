@@ -56,7 +56,9 @@ export function slugFor(name) {
   if (
     !slug ||
     slug.length > 64 ||
-    /^(focus|solar|orbit|con|prn|aux|nul|com\d|lpt\d)$/.test(slug)
+    /^(build-and-run|nearby|focus|solar|orbit|con|prn|aux|nul|com\d|lpt\d)$/.test(
+      slug,
+    )
   )
     throw Error(
       "Choose a different project name (1–64 letters or digits, hyphens allowed).",
@@ -78,12 +80,15 @@ export function sourceZip(files, prefix = "") {
 export function buildZip(html) {
   return sourceZip({ "index.html": strToU8(html) });
 }
-export async function saveFolder(root, slug, files) {
+export async function saveFolder(root, slug, files, staged = false) {
   if (slug !== slugFor(slug)) throw Error("Invalid project folder.");
   const pkg = await (await root.getFileHandle("package.json")).getFile();
   if (JSON.parse(await pkg.text()).name !== "mini-project-hub")
     throw Error("Choose the mini-project-hub repository root.");
-  const parent = await root.getDirectoryHandle("projects", { create: true });
+  const parent = await root.getDirectoryHandle(
+    staged ? ".hub-pending" : "projects",
+    { create: true },
+  );
   for await (const key of parent.keys())
     if (key.toLowerCase() === slug)
       throw Error("Project already exists. Choose a different name.");

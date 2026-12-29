@@ -32,7 +32,6 @@ try {
     projects.push({
       ...meta,
       url: "./projects/" + id + "/",
-      sample: true,
       status: "Ready",
       created: projects.length,
     });
