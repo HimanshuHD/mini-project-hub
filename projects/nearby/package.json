@@ -1,9 +1,10 @@
 {
   "name": "nearby-wifi-share",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
     "start": "node server.mjs",
-    "test": "node check.mjs && node transfer-test.mjs"
+    "test": "node network-test.mjs && node check.mjs && node transfer-test.mjs",
+    "portable": "node portable.mjs"
   }
 }
