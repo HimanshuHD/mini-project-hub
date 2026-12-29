@@ -2,14 +2,7 @@
 import { ref, shallowRef, onMounted, computed } from "vue";
 import { X, Plus, Play, FolderPlus, Trash2 } from "lucide-vue-next";
 import { library } from "./db";
-import {
-  withManifest,
-  unpack,
-  sourceZip,
-  buildZip,
-  saveFolder,
-  slugFor,
-} from "./files";
+import { unpack, sourceZip, buildZip, slugFor } from "./files";
 const props = defineProps({ query: String });
 const dialog = ref(),
   entry = shallowRef(),
@@ -17,11 +10,10 @@ const dialog = ref(),
   error = ref(""),
   notice = ref(""),
   busy = ref(false),
-  adding = ref(false),
   name = ref(""),
   file = ref(),
   picker = ref();
-const supported = !!window.showDirectoryPicker;
+const emit = defineEmits(["checkout"]);
 const slug = computed(() => {
   try {
     return slugFor(name.value);
@@ -45,15 +37,14 @@ async function refresh() {
   items.value = (await library("getAll")).sort((a, b) => b.created - a.created);
 }
 onMounted(() => task(refresh));
-function open(add = false, p = null) {
-  adding.value = add;
+function open(p = null) {
   entry.value = p;
   name.value = p?.name || "";
   file.value = null;
   notice.value = error.value = "";
   dialog.value.showModal();
 }
-defineExpose({ open });
+
 function select(f) {
   if (!f) return;
   file.value = f;
@@ -87,25 +78,6 @@ function download(blob, suffix) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-function save() {
-  task(async () => {
-    const key = slugFor(name.value);
-    const root = supported
-      ? await window.showDirectoryPicker({ mode: "readwrite" })
-      : null;
-    const files = withManifest(
-      unpack(new Uint8Array(await entry.value.source.arrayBuffer())),
-      name.value.trim(),
-    );
-    if (root) await saveFolder(root, key, files);
-    else download(sourceZip(files, "projects/" + key + "/"), "-checkout");
-    notice.value =
-      (root
-        ? "Saved projects/" + key + "/ locally."
-        : "Extract the ZIP into your checkout.") +
-      " Review, commit and push to main to publish.";
-  });
-}
 function remove() {
   if (confirm("Delete this browser copy?"))
     task(async () => {
@@ -127,7 +99,7 @@ function remove() {
       p.name.toLowerCase().includes(query.trim().toLowerCase()),
     )"
     :key="p.id"
-    @click="open(false, p)"
+    @click="open(p)"
   >
     <div class="shot"><Play /></div>
     <section>
@@ -146,19 +118,13 @@ function remove() {
     "
   >
     <section>
-      <h2>{{ entry?.name || (adding ? "Add project" : "Build and Run") }}</h2>
+      <h2>{{ entry?.name || "Build and Run" }}</h2>
       <button :disabled="busy" aria-label="Close" @click="dialog.close()">
         <X />
       </button>
     </section>
     <form v-if="!entry" @submit.prevent="run">
-      <p>
-        {{
-          adding
-            ? "Preview your ZIP, then save its source to a local Mini Project Hub checkout."
-            : "HTML, JavaScript or Vue. Files stay in this browser."
-        }}
-      </p>
+      <p>HTML, JavaScript or Vue. Files stay in this browser.</p>
       <button
         type="button"
         class="drop"
@@ -195,7 +161,8 @@ function remove() {
         ><button @click="download(buildZip(entry.html), '-build')">
           Build ZIP
         </button>
-        <button @click="adding = !adding"><FolderPlus />Add to checkout</button
+        <button @click="emit('checkout', entry)">
+          <FolderPlus />Add to checkout</button
         ><button
           :disabled="busy"
           aria-label="Delete browser copy"
@@ -204,24 +171,6 @@ function remove() {
           <Trash2 />
         </button>
       </footer>
-      <div v-if="adding">
-        <p>
-          Choose your local mini-project-hub root. Review files before pushing
-          to main. Published projects and source ZIPs are public.
-        </p>
-        <footer>
-          <input
-            aria-label="Folder name"
-            v-model="name"
-            maxlength="80"
-          />projects/{{ slug || "choose-a-valid-name" }}/
-          <button class="primary" :disabled="busy || !slug" @click="save">
-            {{
-              supported ? "Choose checkout and save" : "Download project folder"
-            }}
-          </button>
-        </footer>
-      </div>
     </template>
     <p role="status" v-if="notice">{{ notice }}</p>
     <p role="alert" v-if="error">{{ error }}</p>

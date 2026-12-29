@@ -1,41 +1,45 @@
 import { unzipSync, zipSync, strToU8 } from "fflate";
-export function unpack(bytes) {
-  if (bytes.length > 50 * 1024 ** 2) throw Error("Maximum ZIP size is 50 MB.");
+export function fileFilter() {
   let count = 0,
     total = 0;
   const seen = new Set();
-  const entries = unzipSync(bytes, {
-    filter({ name, originalSize }) {
-      if (++count > 5000 || (total += originalSize) > 150 * 1024 ** 2)
-        throw Error("Limit is 5000 files and 150 MB expanded.");
-      if (name.endsWith("/")) return false;
-      const parts = name.split("/");
-      if (
-        parts.some(
-          (s) =>
-            !s ||
-            /[\\:*?"<>|\x00-\x1f]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(
-              s,
-            ) ||
-            ["__proto__", "constructor", "prototype"].includes(s),
-        )
+  return ({ name, originalSize }) => {
+    if (++count > 5000 || (total += originalSize) > 150 * 1024 ** 2)
+      throw Error("Limit is 5000 files and 150 MB expanded.");
+    if (name.endsWith("/")) return false;
+    const parts = name.split("/");
+    if (
+      parts.some(
+        (s) =>
+          !s ||
+          /[\\:*?"<>|\x00-\x1f]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(
+            s,
+          ) ||
+          ["__proto__", "constructor", "prototype"].includes(s),
       )
-        throw Error("Invalid path: " + name);
-      if (
-        parts.some(
-          (s) =>
-            s.startsWith(".") ||
-            /^(node_modules|__MACOSX|coverage|dist|build|vendor|id_rsa|id_ed25519|credentials\.json)$|\.(pem|key|p12|pfx)$/i.test(
-              s,
-            ),
-        )
+    )
+      throw Error("Invalid path: " + name);
+    if (
+      parts.some(
+        (s) =>
+          s.startsWith(".") ||
+          /^(node_modules|__MACOSX|coverage|dist|build|vendor|id_rsa|id_ed25519|credentials\.json)$|\.(pem|key|p12|pfx)$/i.test(
+            s,
+          ),
       )
-        return false;
-      if (seen.has(name.toLowerCase())) throw Error("Duplicate path: " + name);
-      seen.add(name.toLowerCase());
-      return true;
-    },
-  });
+    )
+      return false;
+    if (seen.has(name.toLowerCase())) throw Error("Duplicate path: " + name);
+    seen.add(name.toLowerCase());
+    return true;
+  };
+}
+export function readZip(bytes) {
+  if (bytes.length > 50 * 1024 ** 2) throw Error("Maximum ZIP size is 50 MB.");
+  return unzipSync(bytes, { filter: fileFilter() });
+}
+export function unpack(bytes) {
+  const entries = readZip(bytes);
   const roots = Object.keys(entries)
     .filter((k) => /(^|\/)index\.html$/.test(k))
     .map((k) => k.slice(0, -10));
@@ -87,8 +91,25 @@ export async function saveFolder(root, slug, files) {
   for await (const key of parent.keys())
     if (key.toLowerCase() === slug)
       throw Error("Project already exists. Choose a different name.");
+  if (files["project.json"]) {
+    const { id } = JSON.parse(new TextDecoder().decode(files["project.json"]));
+    for await (const handle of parent.values()) {
+      if (handle.kind !== "directory") continue;
+      try {
+        const manifest = await (
+          await handle.getFileHandle("project.json")
+        ).getFile();
+        if (JSON.parse(await manifest.text()).id === id)
+          throw Error("Project ID already exists: " + id);
+      } catch (e) {
+        if (e.name !== "NotFoundError") throw e;
+      }
+    }
+  }
   const dir = await parent.getDirectoryHandle(slug, { create: true });
-  for (const [path, data] of Object.entries(files)) {
+  for (const [path, data] of Object.entries(files).sort(
+    ([a], [b]) => Number(a === "project.json") - Number(b === "project.json"),
+  )) {
     let d = dir;
     const parts = path.split("/"),
       name = parts.pop();

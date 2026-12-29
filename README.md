@@ -30,7 +30,7 @@ Supported inputs include static pages, local JS/TS modules, Vue single-file comp
 ### Publish a new project
 
 1. Clone the repo and switch to a working branch.
-2. Use **+** in the hosted header. Choose a ZIP, build it and check the preview. You can also use **Add to checkout** from a browser copy.
+2. Use **+** in the local or hosted header for an external folder or ZIP. Select the directory containing index.html when several are present. Review the title, destination, description, runtime and optional icon from the source. The initial folder becomes the stable ID for new projects. A root package.json or separate package file can suggest fields and commands. A separate file is included only when the root has none. Commands are informational and never run on import. Use **Build and Run** separately for a browser preview, then **Add to checkout** to open the same form.
 3. Choose the checkout root containing the hub package.json. Grant write access only to this checkout. If the directory picker is unavailable, extract the provided folder ZIP at the checkout root. A new projects/<slug>/ folder contains the source, without the wrapper folder, hidden files, node_modules, build outputs and common key files. The Hub adds project.json for new projects and preserves existing manifests. No package.json is required. Existing folders are refused by the picker. Review any partial folder if a write fails.
 4. Inspect all files for secrets and licensing. The hosted gallery publishes source ZIPs and compiled output. Test with npm run build:pages, commit the new folder and merge to main. The site never handles Git credentials or pushes for you.
 

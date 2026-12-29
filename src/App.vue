@@ -13,7 +13,8 @@ import {
 import { request } from "./api";
 const pages = import.meta.env.MODE === "pages";
 import Runner from "./runner/Runner.vue";
-const runner = ref();
+import AddProject from "./AddProject.vue";
+const importer = ref();
 const list = ref([]),
   query = ref(""),
   error = ref(""),
@@ -117,17 +118,17 @@ async function act(action, p) {
         >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
       >
       <button
-        v-if="pages"
         style="margin-left: auto"
         class="primary"
         title="Add project"
         aria-label="Add project"
-        @click="runner.open(true)"
+        @click="importer.open()"
       >
         <Plus />
       </button>
     </nav>
   </header>
+  <AddProject ref="importer" :ids="list.map((p) => p.id)" />
   <main>
     <section>
       <h1>
@@ -145,7 +146,7 @@ async function act(action, p) {
     /></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <div class="grid">
-      <Runner v-if="pages" ref="runner" :query="query" />
+      <Runner v-if="pages" @checkout="importer.open($event)" :query="query" />
       <button class="card" v-for="p in shown" :key="p.id" @click="open(p)">
         <div class="shot">
           <iframe

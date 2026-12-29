@@ -9,9 +9,9 @@ Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.j
 ## Snapshot · 30 Dec 2026
 
 - **On main** — PR #7 added the issue-first workflow, #2 added Build and Run and #8 added catalog discovery.
-- **Pending** — PR #3 integrates Nearby via its manifest. The optional Node server handles room discovery.
+- **On main** — PR #3 integrated Nearby via its manifest. The optional Node server handles room discovery.
 - **Open bugs and checks** — No confirmed bug recorded here. Test browser permissions and persistence (#2), mobile gallery and deployment (#8), and transfers between real devices (#3).
-- **Next** — Extend the + form for external imports. Defer editing existing project metadata to a later workflow. Verify a plain HTML ZIP imports without npm and a package-based folder offers editable script suggestions.
+- **In review (#4)** — Header + imports external folders and ZIPs, with optional package suggestions and checkout or ZIP output. Verify native permissions, mobile layout and deployment after merge. Existing metadata editing remains separate.
 
 ## Switching tools
 
