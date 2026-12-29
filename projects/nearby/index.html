@@ -15,9 +15,15 @@ textarea{display:block;width:100%;border:1px solid #bbc4d9;border-radius:10px;pa
 <button id="apply">Apply code</button>
 <p id="hint" role="status"></p>
 <p>For automatic discovery, run node server.mjs on one computer and open its printed Wi-Fi link on all devices.</p>
-</section><section id="picker"><h2 id=count>1 &nbsp; Choose a device</h2><div id=devices></div></section>
+</section><section id="picker"><h2 id=count>1 &nbsp; Ready to share</h2><div id=devices></div></section>
 <section><h2>2 &nbsp; Choose files</h2><div id=drop><button id=pick>＋ Add files</button><input type=file multiple hidden id=files><p style="margin:10px 0 0">or drop here · up to 256 MiB per batch</p></div>
 <div id=list></div><div class=row><span id=total></span><button class=primary disabled id=send>Send files ↗</button></div><p id=notice role=alert></p></section>
+<section id="observations" hidden>
+<details id="panel"><summary>Network devices · Host only</summary>
+<p>Recent private IPv4 addresses from this computer’s cache and names announced on the local network. Entries can be stale or missing. Only devices under Ready to share can receive files.</p>
+<button id="rescan">Refresh list</button>
+<p id="observedStatus" role="status"></p><div id="observed"></div>
+</details></section>
 <div id=history><h2>Transfers</h2><p id=empty>Incoming requests and sent files will appear here.</p></div></main>
 <script type=module>
 const $=id=>document.getElementById(id)
@@ -62,9 +68,36 @@ async function api(payload={}){
  if(!r.ok)throw Error()
  return r.json()
 }
+let refreshTimer,loading=false
+async function observed(){
+ if(loading||!$('panel').open||$('observations').hidden)return
+ loading=true
+ $('rescan').disabled=true
+ try{
+ const r=await fetch('/network',{method:'POST',headers:{Authorization:key},signal:AbortSignal.timeout(5000)})
+ if(!r.ok)throw Error()
+ const {rows,available,listening}=await r.json()
+ $('observed').replaceChildren()
+ for(const row of rows){
+ const div=el($('observed'),'div','');div.className='row'
+ el(div,'strong',row.name||row.ip)
+ el(div,'p',row.name?row.ip+' · mDNS announcement':'Previously seen · OS cache')
+ }
+ $('observedStatus').textContent=[rows.length+' observed',new Date().toLocaleTimeString(),available?'':'OS cache unavailable',listening?'Listening for mDNS':'mDNS starting or unavailable'].filter(Boolean).join(' · ')
+ }catch{
+ $('observed').replaceChildren()
+ $('observedStatus').textContent='Network details unavailable. Check the local server and retry.'
+ }finally{loading=false;$('rescan').disabled=false}
+}
+$('rescan').onclick=observed
+$('panel').ontoggle=()=>{
+ clearInterval(refreshTimer)
+ if($('panel').open){observed();refreshTimer=setInterval(observed,15000)}
+}
 async function poll(){
  try{
- const {devices,messages}=await api()
+ const {devices,messages,host}=await api()
+ $('observations').hidden=!host
  const changed=!online||JSON.stringify(devices)!==JSON.stringify(peers)
  peers=devices;online=true;$('status').textContent='● Online · '+peers.length+' nearby'
  if(changed)render()
@@ -77,7 +110,7 @@ async function poll(){
  else if(data.answer)active.pc.setRemoteDescription(data.answer).catch(active.fail)
  }
  }
- }catch{online=false;$('status').textContent='Reconnecting…';render()}
+ }catch{$('observations').hidden=true;online=false;$('status').textContent='Reconnecting…';render()}
  setTimeout(poll,900)
 }
 if(key)poll()

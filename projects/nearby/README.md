@@ -13,9 +13,19 @@ Open index.html in a WebRTC-capable browser on each device, or open Nearby from 
 
 Use a trusted private Wi-Fi network. Run Node 22+ on one laptop. No npm install.
 Double-click Start.cmd on Windows or run node server.mjs in this directory.
-Keep the terminal open. Open the printed Wi-Fi IPv4 link including the # portion on both devices. Choose the address matching your Wi-Fi adapter, not 127.0.0.1 or a VPN. Allow private-network access if prompted. Stop with Ctrl+C. A restart creates a new link.
+Keep the terminal open. On the host open the printed 127.0.0.1 link. On other devices open the printed Wi-Fi IPv4 link with the same # portion. Choose the address matching the host Wi-Fi adapter. Do not share the loopback address. Allow private-network access if prompted. Stop with Ctrl+C. A restart creates a new link.
 
 Each open tab is a participant. Compare the four-character suffix before sending. The list updates about every second and removes inactive tabs after about 12–14 seconds. Pick a participant, add files, send, then accept and save each download on the receiving device. Dismiss after saving. Refresh loses unsaved files and history.
+
+## Portable service
+
+From the extracted source folder run node portable.mjs once. Copy only Nearby.mjs to any folder and run node Nearby.mjs with Node 22+. It embeds the UI and discovery code. Rebuild after source changes. No dependency install, Hub, credentials or other project files are needed. Running the source directly requires server.mjs, network.mjs and index.html together.
+
+## Network devices
+
+Open Network devices on the host loopback link to begin passive listening. Refresh reads the local IPv4 neighbour cache and recently announced mDNS host names, without sending probes. The panel refreshes every 15 seconds while expanded. The listener runs until the service stops. The host-only endpoint requires the room key and loopback access. Room participants only see other participants.
+
+Windows and macOS use the system ARP table. Linux reads /proc/net/arp. Private IPv4 addresses can include other network adapters and stale entries. This is not the router client list. Names are unverified, shown only for matching IPv4 announcements and expire within two minutes. Some networks and operating systems restrict multicast or cache access. An unavailable source does not prevent sharing.
 
 ## Limits
 

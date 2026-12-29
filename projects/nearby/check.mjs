@@ -19,6 +19,13 @@ try {
       headers: { origin, authorization },
       body: JSON.stringify({ id, name: id, ...extra }),
     });
+  const network = (authorization) =>
+    fetch(origin + "/network", {
+      method: "POST",
+      headers: { origin, authorization },
+    });
+  assert.equal((await network("wrong")).status, 403);
+  assert(Array.isArray((await (await network(key)).json()).rows));
   const a = "a".repeat(32),
     b = "b".repeat(32);
   assert.equal((await api(a, {}, "wrong")).status, 403);
