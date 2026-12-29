@@ -1,6 +1,6 @@
 <script setup>
 import { ref, shallowRef, onMounted, computed } from "vue";
-import { X, Play, FolderPlus, Trash2 } from "lucide-vue-next";
+import { X, Play, Trash2 } from "lucide-vue-next";
 import { library } from "./db";
 import { unpack, sourceZip, buildZip, slugFor } from "./files";
 import { declaresTests, smokeTest } from "./checks";
@@ -11,13 +11,12 @@ const dialog = ref(),
   error = ref(""),
   notice = ref(""),
   busy = ref(false),
-  importer = ref(),
   name = ref(""),
   file = ref(),
   picker = ref();
 const passed = ref(false),
   staged = ref(false);
-import AddProject from "../AddProject.vue";
+
 const slug = computed(() => {
   try {
     return slugFor(name.value);
@@ -43,7 +42,6 @@ async function refresh() {
 }
 onMounted(async () => {
   await task(refresh);
-  if (new URLSearchParams(location.search).has("add")) importer.value.open();
 });
 function open(p = null) {
   passed.value = false;
@@ -104,11 +102,7 @@ function remove() {
 }
 </script>
 <template>
-  <AddProject ref="importer" />
   <main>
-    <button class="primary" @click="importer.open()">
-      <FolderPlus />Add project
-    </button>
     <button class="card runner" @click="open()">
       <div class="shot"><Play /></div>
       <section>
@@ -173,11 +167,11 @@ function remove() {
         {{
           passed
             ? "Build and startup test passed."
-            : "Build and test before adding this project."
+            : "Rebuild to check startup again."
         }}
         {{
           passed && staged
-            ? "npm tests pending. Stage the project for local verification."
+            ? "This project also declares npm tests. Run them locally."
             : ""
         }}
       </p>
@@ -190,11 +184,7 @@ function remove() {
         ><button @click="download(buildZip(entry.html), '-build')">
           Build ZIP
         </button>
-        <button :disabled="busy || !passed" @click="importer.open(entry)">
-          <FolderPlus />{{
-            staged ? "Stage for npm tests" : "Add to checkout"
-          }}</button
-        ><button
+        <button
           :disabled="busy"
           aria-label="Delete browser copy"
           @click="remove"

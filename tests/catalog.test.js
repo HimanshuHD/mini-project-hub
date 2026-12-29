@@ -65,7 +65,8 @@ test("Build and Run is a single listed, exportable project in both catalogs", as
     const manifest = JSON.parse(
       new TextDecoder().decode(files["project.json"]),
     );
-    assert.equal(meta.externalImport, true);
+    assert.ok(!files["src/AddProject.vue"]);
+    assert.ok(!files["src/importProject.js"]);
     assert.equal(meta.name, manifest.title);
     assert.equal(meta.order, manifest.order);
     assert.equal(meta.description, manifest.description);

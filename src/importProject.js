@@ -1,5 +1,10 @@
-import { declaresTests } from "./runner/checks.js";
-import { fileFilter, readZip, withManifest, slugFor } from "./runner/files.js";
+import { declaresTests } from "../projects/build-and-run/src/runner/checks.js";
+import { withManifest } from "./checkout.js";
+import {
+  fileFilter,
+  readZip,
+  slugFor,
+} from "../projects/build-and-run/src/runner/files.js";
 const decode = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
 export async function readSource(input) {
   if (input instanceof Blob) {
@@ -135,10 +140,16 @@ export function prepare(files, fields, ids = []) {
   return generated;
 }
 
-export async function verifyImport(source, fields, compile, smokeTest) {
-  const output = prepare(source, fields);
+export async function verifyImport(
+  source,
+  fields,
+  compile,
+  smokeTest,
+  ids = [],
+) {
+  const output = prepare(source, fields, ids);
   const meta = decode(output["project.json"]);
-  if (meta.externalImport) throw Error("The Hub importer role is reserved.");
+
   if (output["package.json"] && !meta.files.includes("package.json"))
     throw Error("Include package.json in the manifest before importing.");
   const staged = declaresTests(output);

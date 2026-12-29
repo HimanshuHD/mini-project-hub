@@ -6,13 +6,14 @@ import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import {
   atRoot,
+  verifyImport,
   readSource,
   roots,
   prepare,
   suggestions,
-} from "../projects/build-and-run/src/importProject.js";
+} from "../src/importProject.js";
 import { discover } from "../server/catalog.js";
-import { saveFolder } from "../projects/build-and-run/src/runner/files.js";
+import { saveFolder, withManifest } from "../src/checkout.js";
 
 test("HTML folder without npm is discoverable after save and reload", async (t) => {
   const input = ["index.html", ".env"].map((name) =>
@@ -90,5 +91,59 @@ test("checkout refuses an ID already stored under a different folder", async () 
   await assert.rejects(
     saveFolder(root, "demo", { "project.json": strToU8('{"id":"demo"}') }),
     /ID already exists/,
+  );
+});
+
+test("checkout rejects an existing project before writing", async () => {
+  const root = {
+    getFileHandle: async () => ({
+      getFile: async () => ({
+        text: async () => '{"name":"mini-project-hub"}',
+      }),
+    }),
+    getDirectoryHandle: async () => new Map([["old", 1]]),
+  };
+  await assert.rejects(saveFolder(root, "old", {}), /already exists/);
+});
+
+test("checkout adds catalog metadata without requiring npm and preserves existing manifests", () => {
+  const files = withManifest(
+    { "index.html": strToU8("<h1>Hi</h1>") },
+    "Hello World",
+  );
+  const meta = JSON.parse(new TextDecoder().decode(files["project.json"]));
+  assert.equal(meta.id, "hello-world");
+  assert.equal(meta.runtime, "static");
+  assert.deepEqual(meta.files, ["index.html"]);
+  assert.equal(withManifest(files, "New folder"), files);
+  assert.throws(() => withManifest({}, "demo-build"));
+});
+
+const html = { "index.html": strToU8("<p>Demo</p>") };
+const { fields } = suggestions(html, "demo");
+const compile = async (files) => new TextDecoder().decode(files["index.html"]);
+const pass = async (page) => assert.equal(page, "<p>Demo</p>");
+test("failed startup prevents checkout", async () => {
+  await assert.rejects(
+    verifyImport(html, fields, compile, async () => {
+      throw Error("startup failed");
+    }),
+    /startup failed/,
+  );
+});
+test("HTML goes to projects and a separate package with tests requires admission", async () => {
+  const direct = await verifyImport(html, fields, compile, pass);
+  assert.equal(direct.base, "projects/");
+  const source = {
+    ...html,
+    "package.json": strToU8('{"scripts":{"test":"node --test"}}'),
+  };
+  const pending = await verifyImport(source, fields, compile, pass);
+  assert.equal(pending.base, ".hub-pending/");
+  assert.equal(pending.staged, true);
+  assert.equal(pending.output["package.json"], source["package.json"]);
+  await assert.rejects(
+    verifyImport({ ...direct.output, ...source }, fields, compile, pass),
+    /Include package.json/,
   );
 });

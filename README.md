@@ -30,7 +30,7 @@ Supported inputs include static pages, local JS/TS modules, Vue single-file comp
 ### Publish a new project
 
 1. Clone the repo and switch to a working branch.
-2. Use **+** to open Add Project in Build and Run. Select an external folder or ZIP, choose the root containing index.html, review metadata and click **Build and test**. A browser copy can enter the same form after a passing rebuild.
+2. Use **+** to open Add Project within the Hub. Select an external folder or ZIP, choose the root containing index.html, review metadata and click **Build and test**. For a saved browser copy, download its Source ZIP from Build and Run and choose it here. A separate package.json can supply suggestions. It is included only when the source has none.
 3. Choose the checkout root containing the hub package.json. Grant write access only to this checkout. If the directory picker is unavailable, extract the provided folder ZIP at the checkout root. The exported folder contains the source, without the wrapper folder, hidden files, node_modules, build outputs and common key files. The Hub adds project.json for new projects and preserves existing manifests. No package.json is required. Existing folders are refused by the picker. Review any partial folder if a write fails.
 4. A sandboxed startup test must render content without startup errors before checkout is enabled. For imports without an npm test script, checkout writes directly to `projects/<slug>/`. Imports with npm tests go into `.hub-pending/<slug>/` instead. Inspect the source and scripts, then run `npm run admit -- <slug>` at the Hub root. This executes trusted project scripts on your computer. With a lockfile the command installs dependencies using npm ci with install scripts disabled. Only a passing project is copied to projects/. The staged copy remains available for inspection.
 5. Inspect all files for secrets and licensing. The hosted gallery publishes source ZIPs and compiled output. Test with npm run build:pages, commit the new folder and merge to main. The site never handles Git credentials or pushes for you.
@@ -41,11 +41,11 @@ The Pages workflow runs `npm run check:projects` on listed manifests before buil
 
 Copy projects/solar for plain HTML or projects/orbit for Vite. Rename the directory and set a new stable lowercase id in project.json. Keep that id across folder or title changes. Restart the local server or rebuild Pages to refresh the catalog. No registry edit is needed.
 
-Use the optional `tags` array for searchable card chips. For example, `"tags": ["Sample"]`. Required marks Build and Run as the standard importer. The externalImport flag controls the shortcut independently.
+Use the optional `tags` array for searchable card chips. For example, `"tags": ["Sample"]`. Required marks Build and Run as the provider of the compiler and startup checks.
 
 Schema 1 requires id, title, visibility (listed or private), runtime (static or vite), entry (index.html) and files. List every source and asset path relative to the folder in files. The manifest is included automatically. Nested paths are supported. Symlinks and parent paths are rejected. Description and version default to empty strings, stack defaults to the runtime, and order defaults to 100. The terminal identifies skipped folders. Keep secrets outside exports. Private hides a project from Pages only and does not change repository access.
 
-Build and Run lives in projects/build-and-run. Its project.json controls its tile and order. The optional externalImport flag marks the app that handles the Pages + link with ?add=1. Keep that flag on one listed project. Browser copies appear inside the app.
+Build and Run lives in projects/build-and-run. Its project.json controls its tile and order. The Hub owns the + dialog, metadata and checkout. It imports the runner’s file readers, compiler and startup checks directly. Browser copies appear inside the app.
 
 Local startup matches existing sample caches by stable ID or legacy title and keeps their local IDs. User imports stay in HUB_DATA with their original ZIPs. Repository projects are managed on disk. The previous sample apps now live under projects/focus, projects/orbit and projects/solar. Pages preserves their URLs, id.zip sources and id-build.zip runnable builds. Vite builds use the Hub toolchain, so add any required dependencies to the Hub too.
 

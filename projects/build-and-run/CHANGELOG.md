@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- Add folder and ZIP setup inside Build and Run with editable package suggestions, startup checks and staged checkout for npm tests.
-- Check startup before checkout and stage packages with npm tests for local admission.
+- Keep preview, startup tests and downloads standalone. Move Hub project setup and checkout to the dashboard.
 
 - Package the browser ZIP runner as an independent Vue application.

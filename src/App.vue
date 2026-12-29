@@ -22,9 +22,8 @@ const list = ref([]),
   busy = ref(false),
   id = ref(),
   mode = ref("Preview");
-const importer = computed(() =>
-  list.value.find((p) => p.externalImport && p.url),
-);
+import AddProject from "./AddProject.vue";
+const importer = ref();
 const selected = computed(() => list.value.find((p) => p.id === id.value));
 const shown = computed(() =>
   list.value.filter((p) =>
@@ -118,18 +117,18 @@ async function act(action, p) {
       <small
         >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
       >
-      <a
-        v-if="importer"
+      <button
         style="margin-left: auto"
         class="primary"
         title="Add project"
         aria-label="Add project"
-        :href="importer.url + '?add=1'"
+        @click="importer.open()"
       >
         <Plus />
-      </a>
+      </button>
     </nav>
   </header>
+  <AddProject ref="importer" :ids="list.map((p) => p.catalogId || p.id)" />
   <main>
     <section>
       <h1>

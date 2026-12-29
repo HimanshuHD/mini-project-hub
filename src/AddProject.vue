@@ -8,8 +8,10 @@ import {
   suggestions,
   verifyImport,
 } from "./importProject.js";
-import { sourceZip, saveFolder } from "./runner/files.js";
-import { smokeTest } from "./runner/checks.js";
+import { sourceZip } from "../projects/build-and-run/src/runner/files.js";
+import { smokeTest } from "../projects/build-and-run/src/runner/checks.js";
+import { saveFolder } from "./checkout.js";
+const props = defineProps({ ids: Array });
 const checked = shallowRef(null);
 const dialog = ref(),
   folderPicker = ref(),
@@ -50,13 +52,12 @@ async function task(fn) {
     busy.value = false;
   }
 }
-function open(entry) {
+function open() {
   checked.value = null;
   choices.value = [];
   files.value = null;
   sourceName.value = error.value = done.value = "";
   dialog.value.showModal();
-  if (entry) load(entry.source, entry.name);
 }
 defineExpose({ open });
 function load(input, name) {
@@ -114,8 +115,15 @@ function testSource() {
   task(async () => {
     const source = { ...files.value };
     if (extra && !source["package.json"]) source["package.json"] = extra;
-    const { compile } = await import("./runner/compiler.js");
-    checked.value = await verifyImport(source, draft.value, compile, smokeTest);
+    const { compile } =
+      await import("../projects/build-and-run/src/runner/compiler.js");
+    checked.value = await verifyImport(
+      source,
+      draft.value,
+      compile,
+      smokeTest,
+      props.ids,
+    );
   });
 }
 function save(local) {
