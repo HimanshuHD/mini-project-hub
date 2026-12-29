@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "focus",
+  "title": "Focus Timer",
+  "description": "Start a timed focus session.",
+  "order": 10,
+  "version": "1.0.0",
+  "stack": "Vue",
+  "runtime": "vite",
+  "entry": "index.html",
+  "visibility": "listed",
+  "files": [
+    "index.html",
+    "main.js",
+    "package.json",
+    "README.md",
+    "package-lock.json"
+  ]
+}

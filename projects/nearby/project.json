@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "nearby",
+  "title": "Nearby",
+  "description": "Share files over Wi-Fi. Pair in the browser or run the optional Node server for device discovery.",
+  "longDescription": "Send files directly between browsers using WebRTC. Review incoming requests, track progress, speed and time remaining, and retry interrupted transfers. For automatic discovery, open the same private room link on each device. Supports 50 files and 256 MiB per batch.",
+  "category": "Utilities",
+  "tags": ["file sharing", "Wi-Fi", "WebRTC", "local network"],
+  "version": "1.1.0",
+  "visibility": "listed",
+  "order": 5,
+  "entry": "index.html",
+  "runtime": "static",
+  "stack": "WebRTC",
+  "icon": "assets/icon.svg",
+  "logo": "assets/icon.svg",
+  "commands": {
+    "start": "node server.mjs",
+    "test": "npm test"
+  },
+  "files": [
+    "index.html",
+    "assets/icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "package.json",
+    "Start.cmd",
+    "server.mjs",
+    "check.mjs",
+    "transfer-test.mjs"
+  ]
+}

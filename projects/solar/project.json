@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "solar",
+  "title": "Solar Drift",
+  "description": "Move the sun across a mountain lake.",
+  "order": 30,
+  "version": "1.0.0",
+  "stack": "HTML",
+  "runtime": "static",
+  "entry": "index.html",
+  "visibility": "listed",
+  "files": [
+    "index.html",
+    "main.js",
+    "README.md"
+  ]
+}

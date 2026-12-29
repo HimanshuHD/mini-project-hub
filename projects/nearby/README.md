@@ -1,4 +1,9 @@
 # Nearby
+
+## Mini Project Hub
+
+Nearby is discovered from project.json. No import or build is needed. Open the card and use Open tab for a full browser window. For automatic discovery download the source ZIP, extract it and start the local server. The Hub never starts the server for you.
+
  
 ## Browser only
 

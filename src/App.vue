@@ -12,6 +12,8 @@ import {
 } from "lucide-vue-next";
 import { request } from "./api";
 const pages = import.meta.env.MODE === "pages";
+import Runner from "./runner/Runner.vue";
+const runner = ref();
 const list = ref([]),
   query = ref(""),
   error = ref(""),
@@ -24,11 +26,11 @@ const list = ref([]),
 const selected = computed(() => list.value.find((p) => p.id === id.value));
 const shown = computed(() =>
   list.value.filter((p) =>
-    p.name.toLowerCase().includes(query.value.trim().toLowerCase()),
+    [p.name, p.description, p.stack]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.value.trim().toLowerCase()),
   ),
-);
-const showNearby = computed(() =>
-  "nearby wi-fi file sharing".includes(query.value.trim().toLowerCase()),
 );
 const pending = (p) => ["Queued", "Building", "New"].includes(p.status);
 let timer,
@@ -38,7 +40,10 @@ async function refresh() {
   const token = ++seq;
   try {
     const data = await request();
-    if (token === seq) list.value = data.sort((a, b) => b.created - a.created);
+    if (token === seq)
+      list.value = data.sort(
+        (a, b) => (a.order ?? -1) - (b.order ?? -1) || b.created - a.created,
+      );
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -111,12 +116,22 @@ async function act(action, p) {
       <small
         >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
       >
+      <button
+        v-if="pages"
+        style="margin-left: auto"
+        class="primary"
+        title="Add project"
+        aria-label="Add project"
+        @click="runner.open(true)"
+      >
+        <Plus />
+      </button>
     </nav>
   </header>
   <main>
     <section>
       <h1>
-        Projects <span>{{ list.length + 1 }}</span>
+        Projects <span>{{ list.length }}</span>
       </h1>
       <button v-if="!pages" class="primary" @click="open()">
         <Plus />Import ZIP
@@ -130,20 +145,7 @@ async function act(action, p) {
     /></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <div class="grid">
-      <article v-if="showNearby" class="card nearby">
-        <a
-          class="shot"
-          href="./projects/nearby/index.html"
-          target="_blank"
-          rel="noopener"
-          >↗ Open Nearby</a
-        >
-        <section>
-          <strong>Nearby</strong
-          ><a href="./nearby.zip" download="nearby.zip">Export ZIP</a>
-        </section>
-        <section class="meta">Wi-Fi file sharing · Standalone</section>
-      </article>
+      <Runner v-if="pages" ref="runner" :query="query" />
       <button class="card" v-for="p in shown" :key="p.id" @click="open(p)">
         <div class="shot">
           <iframe
@@ -161,13 +163,14 @@ async function act(action, p) {
         <section>
           <strong>{{ p.name }}</strong><ArrowUpRight />
         </section>
+        <p v-if="p.description" class="summary">{{ p.description }}</p>
         <section class="meta">
           {{ p.stack }} {{ p.sample ? " · Sample" : ""
           }}<b :class="p.status">● {{ p.status }}</b>
         </section>
       </button>
     </div>
-    <p v-if="!shown.length && !showNearby">
+    <p v-if="!pages && !shown.length">
       {{ query ? "No matching projects." : "No projects available." }}
     </p>
   </main>
@@ -183,7 +186,10 @@ async function act(action, p) {
       <h2>{{ selected?.name || "Import project" }}</h2>
       <button aria-label="Close" @click="modal.close()"><X /></button>
     </section>
-    <template v-if="selected">
+    <template v-if="selected"
+      ><p v-if="selected.description">
+        {{ selected.description }} · {{ selected.release }}
+      </p>
       <footer>
         <button
           v-for="tab in pages ? ['Preview'] : ['Preview', 'Build log']"
@@ -227,7 +233,7 @@ async function act(action, p) {
           <Download />Build ZIP</button
         ><button
           aria-label="Delete project"
-          v-if="!pages"
+          v-if="!pages && !selected.sample"
           :disabled="busy || pending(selected)"
           @click="act('delete', selected)"
         >
@@ -261,17 +267,9 @@ async function act(action, p) {
 </template>
 
 <style scoped>
-.nearby .shot {
-  display: grid;
-  place-items: center;
-  background: #e5ebff;
-  color: #343fa1;
-  font-weight: 700;
-}
-.nearby a {
-  text-decoration: none;
-}
-.nearby a:hover {
-  text-decoration: underline;
+.summary {
+  margin: 8px 18px;
+  text-align: left;
+  font-size: 14px;
 }
 </style>

@@ -22,11 +22,11 @@ textarea{display:block;width:100%;border:1px solid #bbc4d9;border-radius:10px;pa
 <script type=module>
 const $=id=>document.getElementById(id)
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
-const id=random(),key=location.hash.slice(1),limit=256*1024**2
+const id=random(),key=/^#[a-f0-9]{36}$/.test(location.hash)?location.hash.slice(1):'',limit=256*1024**2
 let peers=[],selected='',queue=[],active=null,online=false
 $('nick').value=(/Android|iPhone/.test(navigator.userAgent)?'Phone':'Computer')
-try{ $('nick').value=localStorage.nick||$('nick').value }catch{}
-$('nick').onchange=()=>{try{localStorage.nick=$('nick').value}catch{}}
+try{ $('nick').value=localStorage.nearbyNick||$('nick').value }catch{}
+$('nick').onchange=()=>{try{localStorage.nearbyNick=$('nick').value}catch{}}
 $('link').value=location.href
 const name=()=>($('nick').value.trim()||'Device')+' · '+id.slice(0,4)
 const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB'

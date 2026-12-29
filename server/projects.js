@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { sampleZip } from "./samples.js";
+import { discover } from "./catalog.js";
 
 const run = promisify(execFile);
 const store = process.env.HUB_DATA || join(homedir(), ".mini-project-hub");
@@ -88,7 +88,7 @@ async function compile(p) {
       await rm(join(folder(p.id), last), { recursive: true, force: true });
   }
 }
-export async function add(name, bytes, sample = false) {
+export async function add(name, bytes, sample = false, metadata = {}) {
   const p = {
     id: randomUUID(),
     name,
@@ -98,6 +98,7 @@ export async function add(name, bytes, sample = false) {
     stack: "Auto",
     status: "New",
     sample,
+    ...metadata,
   };
   await mkdir(folder(p.id));
   await writeFile(source(p), bytes);
@@ -122,14 +123,35 @@ export async function initialize() {
     if (!file) continue;
     const p = JSON.parse(file);
     records.set(id, p);
+    if (p.sample) continue;
     if (!["Ready", "Failed"].includes(p.status)) {
       p.status = "New";
       enqueue(p);
     }
   }
-  if (!entries.includes(".initialized")) {
-    for (const name of ["Focus Timer", "Orbit Lab", "Solar Drift"])
-      await add(name, await sampleZip(name), true);
-    await writeFile(join(store, ".initialized"), "1");
+  // Repository samples are cached separately from user imports.
+  const cached = [...records.values()].filter((p) => p.sample);
+  for (const p of cached) records.delete(p.id);
+  for (const { meta, zip } of await discover()) {
+    const { id: catalogId, ...details } = meta;
+    const old = cached.find(
+      (p) =>
+        p.catalogId === catalogId || (!p.catalogId && p.name === details.name),
+    );
+    if (!old) {
+      await add(details.name, zip, true, { catalogId, ...details });
+      continue;
+    }
+    cached.splice(cached.indexOf(old), 1);
+    Object.assign(old, details, { catalogId });
+    records.set(old.id, old);
+    const previous = await readFile(source(old)).catch(() => null);
+    if (!previous?.equals(zip) || old.status !== "Ready") {
+      await writeFile(source(old) + ".tmp", zip);
+      await rename(source(old) + ".tmp", source(old));
+      old.bytes = zip.length;
+      old.status = "New";
+      enqueue(old);
+    }
   }
 }

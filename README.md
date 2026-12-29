@@ -17,6 +17,31 @@ Data lives under ~/.mini-project-hub or HUB_DATA. Deleting a project removes its
 
 ## GitHub Pages
 
-Choose GitHub Actions as the Pages source. Pushes to main or manual runs of Deploy Mini Project Hub on main publish the three bundled samples, their source and build ZIPs, and the interactive gallery. Treat the published output as public. Local imports and the Node service stay off Pages.
+Choose GitHub Actions as the Pages source. Pushes to main or manual runs of Deploy Mini Project Hub on main publish the listed repository projects, their source and build ZIPs, and the interactive gallery. Treat the published output as public. Local imports and the Node service stay off Pages.
 
 Run npm run build:pages to generate dist with relative URLs. Serve dist through an HTTP server to preview it. Use npm run build before switching back to npm start.
+
+### Run a ZIP on Pages
+
+Choose **Build and Run** and select a trusted ZIP containing one index.html. The first module build loads the WebAssembly compiler. The hub stores the filtered source and compiled HTML in IndexedDB for this browser. Clearing site data deletes these copies. Download Source ZIP or Build ZIP for backups. Imported scripts run in a sandboxed iframe with scripts enabled and can still make network requests.
+
+Supported inputs include static pages, local JS/TS modules, Vue single-file components with plain CSS, Pinia, JSON and imported assets. The browser runner uses esbuild with bundled Vue and Pinia. It does not install npm packages, run Vite plugins or provide a server. Dynamic asset paths, relative URLs inside linked CSS, storage-dependent apps, custom dependencies and backends may require the local runner or code changes.
+
+### Publish a new project
+
+1. Clone the repo and switch to a working branch.
+2. Use **+** in the hosted header. Choose a ZIP, build it and check the preview. You can also use **Add to checkout** from a browser copy.
+3. Choose the checkout root containing the hub package.json. Grant write access only to this checkout. If the directory picker is unavailable, extract the provided folder ZIP at the checkout root. A new projects/<slug>/ folder contains the source, without the wrapper folder, hidden files, node_modules, build outputs and common key files. The Hub adds project.json for new projects and preserves existing manifests. No package.json is required. Existing folders are refused by the picker. Review any partial folder if a write fails.
+4. Inspect all files for secrets and licensing. The hosted gallery publishes source ZIPs and compiled output. Test with npm run build:pages, commit the new folder and merge to main. The site never handles Git credentials or pushes for you.
+
+The Pages workflow builds projects from their checked-in source with shared dependencies. Use unique lowercase hyphenated folder names. Keep dependencies and generated files out of projects/. Only commit trusted projects since published apps share the Pages origin.
+
+## Add a repository project
+
+Copy projects/solar for plain HTML or projects/orbit for Vite. Rename the directory and set a new stable lowercase id in project.json. Keep that id across folder or title changes. Restart the local server or rebuild Pages to refresh the catalog. No registry edit is needed.
+
+Schema 1 requires id, title, visibility (listed or private), runtime (static or vite), entry (index.html) and files. List every source and asset path relative to the folder in files. The manifest is included automatically. Nested paths are supported. Symlinks and parent paths are rejected. Description and version default to empty strings, stack defaults to the runtime, and order defaults to 100. The terminal identifies skipped folders. Keep secrets outside exports. Private hides a project from Pages only and does not change repository access.
+
+Local startup matches existing sample caches by stable ID or legacy title and keeps their local IDs. User imports stay in HUB_DATA with their original ZIPs. Repository projects are managed on disk. The previous sample apps now live under projects/focus, projects/orbit and projects/solar. Pages preserves their URLs, id.zip sources and id-build.zip runnable builds. Vite builds use the Hub toolchain, so add any required dependencies to the Hub too.
+
+The shared catalog reads metadata and packages allowlisted files without running project code. The separate local compiler and Pages builder process trusted code. Keep this single Hub while projects share one catalog and release cycle. Consider separate workspaces for incompatible toolchains or independently deployed frontends when teams need independent runtime releases.
