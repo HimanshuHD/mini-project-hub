@@ -21,6 +21,21 @@ Choose GitHub Actions as the Pages source. Pushes to main or manual runs of Depl
 
 Run npm run build:pages to generate dist with relative URLs. Serve dist through an HTTP server to preview it. Use npm run build before switching back to npm start.
 
+### Run a ZIP on Pages
+
+Choose **Build and Run** and select a trusted ZIP containing one index.html. The first module build loads the WebAssembly compiler. The hub stores the filtered source and compiled HTML in IndexedDB for this browser. Clearing site data deletes these copies. Download Source ZIP or Build ZIP for backups. Imported scripts run in a sandboxed iframe with scripts enabled and can still make network requests.
+
+Supported inputs include static pages, local JS/TS modules, Vue single-file components with plain CSS, Pinia, JSON and imported assets. The browser runner uses esbuild with bundled Vue and Pinia. It does not install npm packages, run Vite plugins or provide a server. Dynamic asset paths, relative URLs inside linked CSS, storage-dependent apps, custom dependencies and backends may require the local runner or code changes.
+
+### Publish a new project
+
+1. Clone the repo and switch to a working branch.
+2. Use **+** in the hosted header. Choose a ZIP, build it and check the preview. You can also use **Add to checkout** from a browser copy.
+3. Choose the checkout root containing the hub package.json. Grant write access only to this checkout. If the directory picker is unavailable, extract the provided folder ZIP at the checkout root. A new projects/<slug>/ folder contains the source, without the wrapper folder, hidden files, node_modules, build outputs and common key files. The Hub adds project.json for new projects and preserves existing manifests. No package.json is required. Existing folders are refused by the picker. Review any partial folder if a write fails.
+4. Inspect all files for secrets and licensing. The hosted gallery publishes source ZIPs and compiled output. Test with npm run build:pages, commit the new folder and merge to main. The site never handles Git credentials or pushes for you.
+
+The Pages workflow builds projects from their checked-in source with shared dependencies. Use unique lowercase hyphenated folder names. Keep dependencies and generated files out of projects/. Only commit trusted projects since published apps share the Pages origin.
+
 ## Add a repository project
 
 Copy projects/solar for plain HTML or projects/orbit for Vite. Rename the directory and set a new stable lowercase id in project.json. Keep that id across folder or title changes. Restart the local server or rebuild Pages to refresh the catalog. No registry edit is needed.

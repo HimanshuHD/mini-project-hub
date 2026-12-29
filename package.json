@@ -18,6 +18,8 @@
     "@fontsource-variable/inter": "^5.2.5",
     "@lucide/vue": "1.96.0",
     "@vitejs/plugin-vue": "6.1.2",
+    "@vue/compiler-sfc": "3.5.48",
+    "esbuild-wasm": "0.28.2",
     "fflate": "0.8.4",
     "lucide-vue-next": "0.548.0",
     "mrmime": "^2.0.1",

@@ -1,3 +1,4 @@
+import { buildProject } from "./gallery.js";
 import { build } from "vite";
 import { mkdir, writeFile, mkdtemp, rm, access } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -23,13 +24,7 @@ try {
       await writeFile(resolve(root, path), data);
     }
     if (meta.runtime === "vite") {
-      await build({
-        root,
-        base: "./",
-        configFile: false,
-        envFile: false,
-        build: { outDir, emptyOutDir: true },
-      });
+      await buildProject(root, outDir);
     }
     await access(resolve(outDir, "index.html"));
     await writeFile("dist/" + id + ".zip", zip);
