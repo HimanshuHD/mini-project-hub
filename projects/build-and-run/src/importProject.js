@@ -1,3 +1,4 @@
+import { declaresTests } from "./runner/checks.js";
 import { fileFilter, readZip, withManifest, slugFor } from "./runner/files.js";
 const decode = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
 export async function readSource(input) {
@@ -132,4 +133,21 @@ export function prepare(files, fields, ids = []) {
     JSON.stringify(meta, null, 2) + "\n",
   );
   return generated;
+}
+
+export async function verifyImport(source, fields, compile, smokeTest) {
+  const output = prepare(source, fields);
+  const meta = decode(output["project.json"]);
+  if (meta.externalImport) throw Error("The Hub importer role is reserved.");
+  if (output["package.json"] && !meta.files.includes("package.json"))
+    throw Error("Include package.json in the manifest before importing.");
+  const staged = declaresTests(output);
+  const listed = Object.fromEntries(meta.files.map((k) => [k, output[k]]));
+  await smokeTest(await compile(listed));
+  return {
+    output,
+    folder: fields.folder,
+    staged,
+    base: staged ? ".hub-pending/" : "projects/",
+  };
 }

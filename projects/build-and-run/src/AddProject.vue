@@ -1,15 +1,16 @@
 <script setup>
-import { ref, shallowRef, computed } from "vue";
+import { ref, shallowRef, computed, watch } from "vue";
 import { X, FolderOpen, Archive } from "lucide-vue-next";
 import {
   readSource,
   roots,
   atRoot,
   suggestions,
-  prepare,
+  verifyImport,
 } from "./importProject.js";
 import { sourceZip, saveFolder } from "./runner/files.js";
-const props = defineProps({ ids: Array });
+import { smokeTest } from "./runner/checks.js";
+const checked = shallowRef(null);
 const dialog = ref(),
   folderPicker = ref(),
   zipPicker = ref(),
@@ -26,6 +27,13 @@ const dialog = ref(),
 const supported = !!window.showDirectoryPicker;
 const dirty = new Set();
 let all, extra;
+watch(
+  draft,
+  () => {
+    checked.value = null;
+  },
+  { deep: true, flush: "sync" },
+);
 const icons = computed(() =>
   Object.keys(files.value || {}).filter((k) =>
     /\.(png|jpe?g|webp|svg|ico)$/i.test(k),
@@ -43,6 +51,7 @@ async function task(fn) {
   }
 }
 function open(entry) {
+  checked.value = null;
   choices.value = [];
   files.value = null;
   sourceName.value = error.value = done.value = "";
@@ -54,6 +63,7 @@ function load(input, name) {
   if (!input) return;
   task(async () => {
     files.value = null;
+    checked.value = null;
     choices.value = [];
     sourceName.value = name;
     all = await readSource(input);
@@ -62,6 +72,7 @@ function load(input, name) {
   });
 }
 function selectRoot(root) {
+  checked.value = null;
   prefix.value = root;
   extra = null;
   dirty.clear();
@@ -80,6 +91,7 @@ function selectRoot(root) {
 }
 function attach(file) {
   if (!file) return;
+  checked.value = null;
   task(async () => {
     if (file.name !== "package.json" || file.size > 1048576)
       throw Error("Choose package.json up to 1 MB.");
@@ -97,21 +109,26 @@ function attach(file) {
       : "package.json will be included in the project.";
   });
 }
-function save(local) {
+function testSource() {
+  checked.value = null;
   task(async () => {
     const source = { ...files.value };
     if (extra && !source["package.json"]) source["package.json"] = extra;
-    const output = prepare(source, draft.value, props.ids);
-    const folder = draft.value.folder;
+    const { compile } = await import("./runner/compiler.js");
+    checked.value = await verifyImport(source, draft.value, compile, smokeTest);
+  });
+}
+function save(local) {
+  task(async () => {
+    if (!checked.value) throw Error("Build and test the current source first.");
+    const { output, folder, base, staged } = checked.value;
     if (local) {
       const root = await window.showDirectoryPicker({ mode: "readwrite" });
-      await saveFolder(root, folder, output);
-      done.value = "Saved projects/" + folder + "/ locally.";
+      await saveFolder(root, folder, output, staged);
+      done.value = "Saved " + base + folder + "/ locally.";
     } else {
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(
-        sourceZip(output, "projects/" + folder + "/"),
-      );
+      link.href = URL.createObjectURL(sourceZip(output, base + folder + "/"));
       link.download = folder + "-checkout.zip";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
@@ -139,15 +156,23 @@ function save(local) {
     </section>
     <template v-if="done"
       ><p role="status">
-        {{ done }} Restart the local Hub to refresh. Review, commit and push for
-        the next Pages build.
+        {{ done }}
+        <template v-if="checked.staged"
+          >Review the scripts, then run
+          <code>npm run admit -- {{ checked.folder }}</code> from the Hub root.
+          Only passing projects are added.</template
+        ><template v-else
+          >Restart the Hub to refresh. Review, commit and push for the next
+          Pages build.</template
+        >
       </p>
       <button class="primary" @click="dialog.close()">Done</button></template
     >
     <fieldset v-else :disabled="busy">
       <p>
-        Import an external project with index.html. ZIP up to 50 MB. No scripts
-        run during import.
+        Import an external project with index.html. ZIP up to 50 MB. Use trusted
+        code only. The startup test runs the app in a sandbox and may contact
+        external services.
       </p>
       <footer>
         <button @click="folderPicker.click()"><FolderOpen />Folder</button
@@ -232,21 +257,31 @@ function save(local) {
         <article>
           <strong>{{ draft.title || "Untitled" }}</strong>
           <p>{{ draft.description }}</p>
-          projects/{{ draft.folder }}/ · {{ draft.runtime }}
+          {{ checked?.base || "" }}{{ draft.folder }}/ · {{ draft.runtime }}
         </article>
         <p>
           Review all files before publishing. Listed source is public on Pages.
           Commands are saved for reference only.
         </p>
       </template>
+      <p v-if="checked" role="status">
+        Startup passed.
+        {{
+          checked.staged
+            ? "npm tests pending. Stage for local admission."
+            : "Ready for checkout."
+        }}
+      </p>
       <p v-if="error" role="alert">{{ error }}</p>
       <footer>
         <button @click="dialog.close()">Cancel</button
-        ><template v-if="files"
+        ><button v-if="files && !checked" class="primary" @click="testSource">
+          {{ busy ? "Working…" : "Build and test" }}</button
+        ><template v-if="checked"
           ><button :class="{ primary: !supported }" @click="save(false)">
             Download ZIP</button
           ><button v-if="supported" class="primary" @click="save(true)">
-            Save to checkout
+            {{ checked.staged ? "Stage for npm tests" : "Save to checkout" }}
           </button></template
         >
       </footer>
@@ -255,6 +290,7 @@ function save(local) {
 </template>
 <style scoped>
 dialog {
+  --line: #394146;
   width: min(620px, 94vw);
   max-height: 92dvh;
 }

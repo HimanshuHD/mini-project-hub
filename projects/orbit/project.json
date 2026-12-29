@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "orbit",
+  "tags": ["Sample"],
   "title": "Orbit Lab",
   "description": "Click the canvas to change the orbit pattern.",
   "order": 20,

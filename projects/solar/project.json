@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "solar",
+  "tags": ["Sample"],
   "title": "Solar Drift",
   "description": "Move the sun across a mountain lake.",
   "order": 30,

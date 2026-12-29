@@ -23,13 +23,14 @@ async function file(root, path) {
 
 export async function discover(
   root = resolve("projects"),
-  { published = false, report = console.warn } = {},
+  { published = false, report = console.warn, only } = {},
 ) {
   const entries = await readdir(root, { withFileTypes: true });
   const results = [],
     seen = new Set();
   for (const folder of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (!folder.isDirectory() || folder.name.startsWith(".")) continue;
+    if (only && folder.name !== only) continue;
     try {
       const dir = join(root, folder.name);
       const manifest = await file(dir, "project.json");
@@ -62,6 +63,15 @@ export async function discover(
         zip,
         meta: {
           id: m.id,
+          tags: [
+            ...new Set(
+              (Array.isArray(m.tags) ? m.tags : [])
+                .filter((tag) => typeof tag === "string")
+                .map((tag) => tag.trim())
+                .filter(Boolean),
+            ),
+          ],
+          externalImport: m.externalImport === true,
           name: m.title,
           description: typeof m.description === "string" ? m.description : "",
           stack: typeof m.stack === "string" ? m.stack : m.runtime,

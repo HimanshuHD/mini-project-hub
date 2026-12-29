@@ -10,9 +10,9 @@ import {
   roots,
   prepare,
   suggestions,
-} from "../src/importProject.js";
+} from "../projects/build-and-run/src/importProject.js";
 import { discover } from "../server/catalog.js";
-import { saveFolder } from "../src/runner/files.js";
+import { saveFolder } from "../projects/build-and-run/src/runner/files.js";
 
 test("HTML folder without npm is discoverable after save and reload", async (t) => {
   const input = ["index.html", ".env"].map((name) =>
