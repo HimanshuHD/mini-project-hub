@@ -4,14 +4,14 @@ Read [AGENTS.md](AGENTS.md) first. See [README.md](README.md) for setup.
 
 ## Goal and stack
 
-Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.js service and a static GitHub Pages gallery. The Hub generates `project.json` from the Add Project form. Inputs can be a folder or ZIP. Both `package.json` and npm commands are optional. See [architecture #4](https://github.com/HimanshuHD/mini-project-hub/issues/4).
+Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.js service and a static GitHub Pages gallery. Repository apps ship with an authored `project.json`. Reserve Add Project for external folders and ZIPs, generating metadata from the form. Both `package.json` and npm commands are optional. See [architecture #4](https://github.com/HimanshuHD/mini-project-hub/issues/4).
 
 ## Snapshot · 30 Dec 2026
 
-- **On main** — PR #7 added the issue-first workflow and #2 added Build and Run.
-- **Pending** — PR #8 adds catalog discovery and #3 adds Nearby with standalone export.
+- **On main** — PR #7 added the issue-first workflow, #2 added Build and Run and #8 added catalog discovery.
+- **Pending** — PR #3 integrates Nearby via its manifest. The optional Node server handles room discovery.
 - **Open bugs and checks** — No confirmed bug recorded here. Test browser permissions and persistence (#2), mobile gallery and deployment (#8), and transfers between real devices (#3).
-- **Next** — Verify #8 checkout metadata generation, then extend the + form with folder input and editable details. Verify a plain HTML ZIP imports without npm and a package-based folder offers editable script suggestions.
+- **Next** — Extend the + form for external imports. Defer editing existing project metadata to a later workflow. Verify a plain HTML ZIP imports without npm and a package-based folder offers editable script suggestions.
 
 ## Switching tools
 
