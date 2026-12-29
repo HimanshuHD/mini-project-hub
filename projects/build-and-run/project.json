@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "build-and-run",
+  "title": "Build and Run",
+  "description": "Build and preview a ZIP in your browser. Save projects locally or export the source and build.",
+  "order": 0,
+  "version": "1.0.0",
+  "stack": "Vue + WebAssembly",
+  "runtime": "vite",
+  "entry": "index.html",
+  "visibility": "listed",
+  "externalImport": true,
+  "files": [
+    "CHANGELOG.md",
+    "README.md",
+    "index.html",
+    "package-lock.json",
+    "package.json",
+    "src/main.js",
+    "src/runner/Runner.vue",
+    "src/runner/bundle.js",
+    "src/runner/compiler.js",
+    "src/runner/db.js",
+    "src/runner/files.js",
+    "src/style.css",
+    "tests/runner.test.js",
+    "vite.config.js"
+  ]
+}

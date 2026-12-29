@@ -23,7 +23,7 @@ Run npm run build:pages to generate dist with relative URLs. Serve dist through 
 
 ### Run a ZIP on Pages
 
-Choose **Build and Run** and select a trusted ZIP containing one index.html. The first module build loads the WebAssembly compiler. The hub stores the filtered source and compiled HTML in IndexedDB for this browser. Clearing site data deletes these copies. Download Source ZIP or Build ZIP for backups. Imported scripts run in a sandboxed iframe with scripts enabled and can still make network requests.
+Open **Build and Run** from the dashboard, then select a trusted ZIP containing one index.html. The first module build loads the WebAssembly compiler. The hub stores the filtered source and compiled HTML in IndexedDB for this browser. Clearing site data deletes these copies. Download Source ZIP or Build ZIP for backups. Imported scripts run in a sandboxed iframe with scripts enabled and can still make network requests.
 
 Supported inputs include static pages, local JS/TS modules, Vue single-file components with plain CSS, Pinia, JSON and imported assets. The browser runner uses esbuild with bundled Vue and Pinia. It does not install npm packages, run Vite plugins or provide a server. Dynamic asset paths, relative URLs inside linked CSS, storage-dependent apps, custom dependencies and backends may require the local runner or code changes.
 
@@ -41,6 +41,8 @@ The Pages workflow builds projects from their checked-in source with shared depe
 Copy projects/solar for plain HTML or projects/orbit for Vite. Rename the directory and set a new stable lowercase id in project.json. Keep that id across folder or title changes. Restart the local server or rebuild Pages to refresh the catalog. No registry edit is needed.
 
 Schema 1 requires id, title, visibility (listed or private), runtime (static or vite), entry (index.html) and files. List every source and asset path relative to the folder in files. The manifest is included automatically. Nested paths are supported. Symlinks and parent paths are rejected. Description and version default to empty strings, stack defaults to the runtime, and order defaults to 100. The terminal identifies skipped folders. Keep secrets outside exports. Private hides a project from Pages only and does not change repository access.
+
+Build and Run lives in projects/build-and-run. Its project.json controls its tile and order. The optional externalImport flag marks the app that handles the Pages + link with ?add=1. Keep that flag on one listed project. Browser copies appear inside the app.
 
 Local startup matches existing sample caches by stable ID or legacy title and keeps their local IDs. User imports stay in HUB_DATA with their original ZIPs. Repository projects are managed on disk. The previous sample apps now live under projects/focus, projects/orbit and projects/solar. Pages preserves their URLs, id.zip sources and id-build.zip runnable builds. Vite builds use the Hub toolchain, so add any required dependencies to the Hub too.
 

@@ -62,6 +62,7 @@ export async function discover(
         zip,
         meta: {
           id: m.id,
+          externalImport: m.externalImport === true,
           name: m.title,
           description: typeof m.description === "string" ? m.description : "",
           stack: typeof m.stack === "string" ? m.stack : m.runtime,

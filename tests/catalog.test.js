@@ -54,3 +54,29 @@ test("discover, rename, edit and exclude private projects and unlisted files", a
   assert.equal(errors.length, 3);
   assert.match(errors.join(" "), /Duplicate id/);
 });
+
+test("Build and Run is a single listed, exportable project in both catalogs", async () => {
+  for (const published of [false, true]) {
+    const catalog = await discover(undefined, { published });
+    const matches = catalog.filter(({ meta }) => meta.id === "build-and-run");
+    assert.equal(matches.length, 1);
+    const [{ meta, zip }] = matches;
+    const files = unzipSync(zip);
+    const manifest = JSON.parse(
+      new TextDecoder().decode(files["project.json"]),
+    );
+    assert.equal(meta.externalImport, true);
+    assert.equal(meta.name, manifest.title);
+    assert.equal(meta.order, manifest.order);
+    assert.equal(meta.description, manifest.description);
+    assert.equal(meta.stack, manifest.stack);
+    for (const path of [
+      "index.html",
+      "src/main.js",
+      "src/runner/Runner.vue",
+      "package-lock.json",
+      "tests/runner.test.js",
+    ])
+      assert.ok(files[path], path);
+  }
+});

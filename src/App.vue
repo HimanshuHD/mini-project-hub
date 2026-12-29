@@ -12,8 +12,7 @@ import {
 } from "lucide-vue-next";
 import { request } from "./api";
 const pages = import.meta.env.MODE === "pages";
-import Runner from "./runner/Runner.vue";
-const runner = ref();
+
 const list = ref([]),
   query = ref(""),
   error = ref(""),
@@ -23,6 +22,9 @@ const list = ref([]),
   busy = ref(false),
   id = ref(),
   mode = ref("Preview");
+const importer = computed(() =>
+  list.value.find((p) => p.externalImport && p.url),
+);
 const selected = computed(() => list.value.find((p) => p.id === id.value));
 const shown = computed(() =>
   list.value.filter((p) =>
@@ -116,16 +118,16 @@ async function act(action, p) {
       <small
         >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
       >
-      <button
-        v-if="pages"
+      <a
+        v-if="pages && importer"
         style="margin-left: auto"
         class="primary"
         title="Add project"
         aria-label="Add project"
-        @click="runner.open(true)"
+        :href="importer.url + '?add=1'"
       >
         <Plus />
-      </button>
+      </a>
     </nav>
   </header>
   <main>
@@ -145,7 +147,6 @@ async function act(action, p) {
     /></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <div class="grid">
-      <Runner v-if="pages" ref="runner" :query="query" />
       <button class="card" v-for="p in shown" :key="p.id" @click="open(p)">
         <div class="shot">
           <iframe
@@ -165,12 +166,12 @@ async function act(action, p) {
         </section>
         <p v-if="p.description" class="summary">{{ p.description }}</p>
         <section class="meta">
-          {{ p.stack }} {{ p.sample ? " · Sample" : ""
+          {{ p.stack }} {{ p.sample ? " · Project" : ""
           }}<b :class="p.status">● {{ p.status }}</b>
         </section>
       </button>
     </div>
-    <p v-if="!pages && !shown.length">
+    <p v-if="!shown.length">
       {{ query ? "No matching projects." : "No projects available." }}
     </p>
   </main>

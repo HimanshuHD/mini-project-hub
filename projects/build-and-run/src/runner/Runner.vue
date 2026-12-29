@@ -1,6 +1,6 @@
 <script setup>
 import { ref, shallowRef, onMounted, computed } from "vue";
-import { X, Plus, Play, FolderPlus, Trash2 } from "lucide-vue-next";
+import { X, Play, FolderPlus, Trash2 } from "lucide-vue-next";
 import { library } from "./db";
 import {
   withManifest,
@@ -10,7 +10,7 @@ import {
   saveFolder,
   slugFor,
 } from "./files";
-const props = defineProps({ query: String });
+import meta from "../../project.json";
 const dialog = ref(),
   entry = shallowRef(),
   items = shallowRef([]),
@@ -44,7 +44,10 @@ async function task(fn) {
 async function refresh() {
   items.value = (await library("getAll")).sort((a, b) => b.created - a.created);
 }
-onMounted(() => task(refresh));
+onMounted(async () => {
+  await task(refresh);
+  if (new URLSearchParams(location.search).has("add")) open(true);
+});
 function open(add = false, p = null) {
   adding.value = add;
   entry.value = p;
@@ -53,7 +56,7 @@ function open(add = false, p = null) {
   notice.value = error.value = "";
   dialog.value.showModal();
 }
-defineExpose({ open });
+
 function select(f) {
   if (!f) return;
   file.value = f;
@@ -116,26 +119,23 @@ function remove() {
 }
 </script>
 <template>
-  <button v-if="!query" class="card runner" @click="open()">
-    <div class="shot"><Play /></div>
-    <section><strong>Build and Run</strong><Plus /></section>
-    <section class="meta">Run a ZIP in your browser</section>
-  </button>
-  <button
-    class="card"
-    v-for="p of items.filter((p) =>
-      p.name.toLowerCase().includes(query.trim().toLowerCase()),
-    )"
-    :key="p.id"
-    @click="open(false, p)"
-  >
-    <div class="shot"><Play /></div>
-    <section>
-      <strong>{{ p.name }}</strong>
-    </section>
-    <section class="meta">This browser · Open preview</section>
-  </button>
-  <p v-if="error && !dialog?.open" role="alert">{{ error }}</p>
+  <main>
+    <button class="card runner" @click="open()">
+      <div class="shot"><Play /></div>
+      <section>
+        <strong>{{ meta.title }}</strong>
+      </section>
+      <section class="meta">Choose a ZIP to get started</section>
+    </button>
+    <button class="card" v-for="p of items" :key="p.id" @click="open(false, p)">
+      <div class="shot"><Play /></div>
+      <section>
+        <strong>{{ p.name }}</strong>
+      </section>
+      <section class="meta">This browser · Open preview</section>
+    </button>
+    <p v-if="error && !dialog?.open" role="alert">{{ error }}</p>
+  </main>
   <dialog
     ref="dialog"
     :class="{ wide: entry }"
