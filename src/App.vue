@@ -28,7 +28,7 @@ const importer = computed(() =>
 const selected = computed(() => list.value.find((p) => p.id === id.value));
 const shown = computed(() =>
   list.value.filter((p) =>
-    [p.name, p.description, p.stack]
+    [p.name, p.description, p.stack, ...(p.tags || [])]
       .join(" ")
       .toLowerCase()
       .includes(query.value.trim().toLowerCase()),
@@ -119,7 +119,7 @@ async function act(action, p) {
         >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
       >
       <a
-        v-if="pages && importer"
+        v-if="importer"
         style="margin-left: auto"
         class="primary"
         title="Add project"
@@ -136,7 +136,7 @@ async function act(action, p) {
         Projects <span>{{ list.length }}</span>
       </h1>
       <button v-if="!pages" class="primary" @click="open()">
-        <Plus />Import ZIP
+        <Plus />Preview ZIP
       </button>
     </section>
     <label class="search"
@@ -164,10 +164,17 @@ async function act(action, p) {
         <section>
           <strong>{{ p.name }}</strong><ArrowUpRight />
         </section>
+        <div v-if="p.tags?.length" class="tags">
+          <span
+            v-for="tag in p.tags"
+            :key="tag"
+            :class="{ required: tag.toLowerCase() === 'required' }"
+            >{{ tag }}</span
+          >
+        </div>
         <p v-if="p.description" class="summary">{{ p.description }}</p>
         <section class="meta">
-          {{ p.stack }} {{ p.sample ? " · Project" : ""
-          }}<b :class="p.status">● {{ p.status }}</b>
+          {{ p.stack }}<b :class="p.status">● {{ p.status }}</b>
         </section>
       </button>
     </div>
@@ -256,8 +263,8 @@ async function act(action, p) {
       /></label>
       Project name<input required maxlength="80" v-model="name" />
       <p>
-        Trusted projects only. Vue, JavaScript or static HTML with index.html.
-        Maximum 50 MB.
+        Local preview only. Use + to test and add a project to the catalog.
+        Trusted ZIPs with index.html only. Maximum 50 MB.
       </p>
       <button class="primary" :disabled="busy || !file">
         {{ busy ? "Importing…" : "Import and build" }}

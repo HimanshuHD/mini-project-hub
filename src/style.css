@@ -218,3 +218,22 @@ h2 {
     font-size: 13px;
   }
 }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 19px 0;
+}
+.tags span {
+  background: #272f3b;
+  color: #c4d7ed;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.tags .required {
+  color: var(--lime);
+  background: #283625;
+}

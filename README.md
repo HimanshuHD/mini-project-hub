@@ -5,7 +5,7 @@ Local Vue 3 + Vite workspace for trusted frontend ZIPs. Use Node 22.13+ (22.x) o
     npm ci
     npm run dev
 
-Open http://127.0.0.1:5173 and choose Import ZIP. Click a project for interactive preview, build logs, rebuild, download or deletion. For production run npm run build followed by npm start. Run npm test for the local integration test. Set TEST_ZIP to test a specific archive.
+Open http://127.0.0.1:5173 and choose Preview ZIP. Click a project for interactive preview, build logs, rebuild, download or deletion. For production run npm run build followed by npm start. Run npm test for the local integration test. Set TEST_ZIP to test a specific archive.
 
 ## Import limits
 
@@ -31,14 +31,17 @@ Supported inputs include static pages, local JS/TS modules, Vue single-file comp
 
 1. Clone the repo and switch to a working branch.
 2. Use **+** in the hosted header. Choose a ZIP, build it and check the preview. You can also use **Add to checkout** from a browser copy.
-3. Choose the checkout root containing the hub package.json. Grant write access only to this checkout. If the directory picker is unavailable, extract the provided folder ZIP at the checkout root. A new projects/<slug>/ folder contains the source, without the wrapper folder, hidden files, node_modules, build outputs and common key files. The Hub adds project.json for new projects and preserves existing manifests. No package.json is required. Existing folders are refused by the picker. Review any partial folder if a write fails.
-4. Inspect all files for secrets and licensing. The hosted gallery publishes source ZIPs and compiled output. Test with npm run build:pages, commit the new folder and merge to main. The site never handles Git credentials or pushes for you.
+3. Choose the checkout root containing the hub package.json. Grant write access only to this checkout. If the directory picker is unavailable, extract the provided folder ZIP at the checkout root. The exported folder contains the source, without the wrapper folder, hidden files, node_modules, build outputs and common key files. The Hub adds project.json for new projects and preserves existing manifests. No package.json is required. Existing folders are refused by the picker. Review any partial folder if a write fails.
+4. A sandboxed startup test must render content without startup errors before checkout is enabled. For ZIPs without an npm test script, checkout writes directly to `projects/<slug>/`. ZIPs with npm tests go into `.hub-pending/<slug>/` instead. Inspect the source and scripts, then run `npm run admit -- <slug>` at the Hub root. This executes trusted project scripts on your computer. With a lockfile the command installs dependencies using npm ci with install scripts disabled. Only a passing project is copied to projects/. The staged copy remains available for inspection.
+5. Inspect all files for secrets and licensing. The hosted gallery publishes source ZIPs and compiled output. Test with npm run build:pages, commit the new folder and merge to main. The site never handles Git credentials or pushes for you.
 
-The Pages workflow builds projects from their checked-in source with shared dependencies. Use unique lowercase hyphenated folder names. Keep dependencies and generated files out of projects/. Only commit trusted projects since published apps share the Pages origin.
+The Pages workflow runs `npm run check:projects` on listed manifests before building. It checks entry files and runs declared npm test scripts from the manifest source. Local Preview ZIP imports stay in HUB_DATA and do not publish. The Pages workflow builds projects from their checked-in source with shared dependencies. Use unique lowercase hyphenated folder names. Keep dependencies and generated files out of projects/. Only commit trusted projects since published apps share the Pages origin.
 
 ## Add a repository project
 
 Copy projects/solar for plain HTML or projects/orbit for Vite. Rename the directory and set a new stable lowercase id in project.json. Keep that id across folder or title changes. Restart the local server or rebuild Pages to refresh the catalog. No registry edit is needed.
+
+Use the optional `tags` array for searchable card chips. For example, `"tags": ["Sample"]`. Required marks Build and Run as the standard importer. The externalImport flag controls the shortcut independently.
 
 Schema 1 requires id, title, visibility (listed or private), runtime (static or vite), entry (index.html) and files. List every source and asset path relative to the folder in files. The manifest is included automatically. Nested paths are supported. Symlinks and parent paths are rejected. Description and version default to empty strings, stack defaults to the runtime, and order defaults to 100. The terminal identifies skipped folders. Keep secrets outside exports. Private hides a project from Pages only and does not change repository access.
 

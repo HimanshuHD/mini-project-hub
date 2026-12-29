@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "focus",
+  "tags": ["Sample"],
   "title": "Focus Timer",
   "description": "Start a timed focus session.",
   "order": 10,

@@ -80,3 +80,15 @@ test("Build and Run is a single listed, exportable project in both catalogs", as
       assert.ok(files[path], path);
   }
 });
+
+test("dashboard reads project tags without treating all repository apps as samples", async () => {
+  for (const published of [false, true]) {
+    const catalog = await discover(undefined, { published });
+    const tags = (id) => catalog.find((p) => p.meta.id === id).meta.tags;
+    assert.deepEqual(tags("build-and-run"), ["Required"]);
+    for (const id of ["focus", "solar", "orbit"])
+      assert.deepEqual(tags(id), ["Sample"]);
+    assert.ok(tags("nearby").includes("WebRTC"));
+    assert.ok(!tags("nearby").includes("Sample"));
+  }
+});

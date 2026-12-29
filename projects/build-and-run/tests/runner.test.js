@@ -86,3 +86,37 @@ test("checkout adds catalog metadata without requiring npm and preserves existin
   assert.equal(withManifest(files, "New folder"), files);
   assert.throws(() => withManifest({}, "demo-build"));
 });
+
+import { declaresTests, probe } from "../src/runner/checks.js";
+import vm from "node:vm";
+test("plain HTML needs no npm command, npm projects stage when tests exist", () => {
+  assert.equal(declaresTests({}), false);
+  const pkg = (test) => ({
+    "package.json": strToU8(JSON.stringify({ scripts: { test } })),
+  });
+  assert.equal(declaresTests(pkg("node --test")), true);
+  assert.equal(declaresTests(pkg(undefined)), false);
+  assert.throws(() => declaresTests(pkg("  ")));
+});
+test("startup probe reports rendered content, blank output, errors and rejections", () => {
+  const listeners = {},
+    results = [];
+  const body = { innerText: "OK", querySelector: () => null };
+  vm.runInNewContext("(" + probe.toString() + ')("test")', {
+    document: { body },
+    addEventListener: (type, fn) => (listeners[type] = fn),
+    parent: { postMessage: (m) => results.push(m.error) },
+    setTimeout: (fn) => fn(),
+  });
+  listeners.load();
+  body.innerText = "";
+  listeners.load();
+  listeners.error({ message: "broken script" });
+  listeners.unhandledrejection({ reason: "failed promise" });
+  assert.deepEqual(results, [
+    null,
+    "No visible content after startup.",
+    "broken script",
+    "failed promise",
+  ]);
+});
