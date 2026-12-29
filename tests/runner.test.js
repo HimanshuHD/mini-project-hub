@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { zipSync, strToU8 } from "fflate";
-import { unpack, slugFor, saveFolder } from "../src/runner/files.js";
+import {
+  unpack,
+  slugFor,
+  saveFolder,
+  withManifest,
+} from "../src/runner/files.js";
 import { bundle } from "../src/runner/bundle.js";
 import { build } from "esbuild-wasm";
 const zip = (entries) =>
@@ -68,4 +73,16 @@ test("bundle Vue, Pinia, TS, scoped styles and nested imports with WebAssembly",
   );
   assert.match(result.js, /runner-test/);
   assert.match(result.js, /data-v-/);
+});
+test("checkout adds catalog metadata without requiring npm and preserves existing manifests", () => {
+  const files = withManifest(
+    { "index.html": strToU8("<h1>Hi</h1>") },
+    "Hello World",
+  );
+  const meta = JSON.parse(new TextDecoder().decode(files["project.json"]));
+  assert.equal(meta.id, "hello-world");
+  assert.equal(meta.runtime, "static");
+  assert.deepEqual(meta.files, ["index.html"]);
+  assert.equal(withManifest(files, "New folder"), files);
+  assert.throws(() => withManifest({}, "demo-build"));
 });

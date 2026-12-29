@@ -8,10 +8,10 @@ Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.j
 
 ## Snapshot · 30 Dec 2026
 
-- **On main** — PR #7 added the issue-first workflow.
-- **Pending** — PR #2 adds Build and Run, #8 adds catalog discovery and #3 adds Nearby with standalone export.
+- **On main** — PR #7 added the issue-first workflow and #2 added Build and Run.
+- **Pending** — PR #8 adds catalog discovery and #3 adds Nearby with standalone export.
 - **Open bugs and checks** — No confirmed bug recorded here. Test browser permissions and persistence (#2), mobile gallery and deployment (#8), and transfers between real devices (#3).
-- **Next** — Reconcile #2 and #8 before wiring the + form to discovery. Verify a plain HTML ZIP imports without npm and a package-based folder offers editable script suggestions.
+- **Next** — Verify #8 checkout metadata generation, then extend the + form with folder input and editable details. Verify a plain HTML ZIP imports without npm and a package-based folder offers editable script suggestions.
 
 ## Switching tools
 

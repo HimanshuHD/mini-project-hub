@@ -119,6 +119,8 @@ async function api(req, res) {
     return json(p);
   }
   if (req.method === "DELETE") {
+    if (p.sample)
+      return fail(res, 400, "Manage bundled projects in the repository.");
     await remove(p);
     previews.get(id)?.server.close();
     previews.delete(id);

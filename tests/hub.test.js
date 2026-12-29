@@ -6,7 +6,7 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { sampleZip } from "../server/samples.js";
+import { discover } from "../server/catalog.js";
 test("build samples, import, preview, download and delete", async (t) => {
   const data = await mkdtemp(join(tmpdir(), "hub-test-"));
   const child = spawn(process.execPath, ["server/index.js"], {
@@ -26,13 +26,14 @@ test("build samples, import, preview, download and delete", async (t) => {
       body,
     });
   assert.equal((await api("?name=bad", "POST", "bad")).status, 400);
+  const bundled = await discover();
   const body = process.env.TEST_ZIP
     ? await readFile(process.env.TEST_ZIP)
-    : await sampleZip("Orbit Lab");
+    : bundled[0].zip;
   const { id } = await (await api("?name=Test", "POST", body)).json();
   for (let i = 0; i < 240; i++) {
     const list = await (await api()).json();
-    assert.equal(list.length, 4);
+    assert.equal(list.length, bundled.length + 1);
     for (const p of list) assert.notEqual(p.status, "Failed", p.log);
     if (list.every((p) => p.url)) {
       for (const p of list)

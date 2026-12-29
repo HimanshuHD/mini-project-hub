@@ -101,3 +101,37 @@ export async function saveFolder(root, slug, files) {
     await out.close();
   }
 }
+
+// Both checkout paths must produce a project the catalog can discover.
+export function withManifest(files, title) {
+  if (files["project.json"]) return files;
+  const id = slugFor(title);
+  if (!/^[a-z][a-z0-9-]{0,62}$/.test(id) || id.endsWith("-build"))
+    throw Error(
+      "Choose a name starting with a letter, up to 63 characters, without a -build suffix.",
+    );
+  const paths = Object.keys(files);
+  for (const path of paths)
+    if (!path.split("/").every((s) => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(s)))
+      throw Error("Rename this file before adding to the catalog: " + path);
+  const html = new TextDecoder().decode(files["index.html"]);
+  const module = /<script\b[^>]*\btype\s*=\s*["']?module\b/i.test(html);
+  const meta = {
+    schemaVersion: 1,
+    id,
+    title,
+    visibility: "listed",
+    entry: "index.html",
+    runtime: module ? "vite" : "static",
+    stack: paths.some((f) => f.endsWith(".vue"))
+      ? "Vue"
+      : module
+        ? "JavaScript"
+        : "HTML",
+    files: paths,
+  };
+  return {
+    ...files,
+    "project.json": strToU8(JSON.stringify(meta, null, 2) + "\n"),
+  };
+}

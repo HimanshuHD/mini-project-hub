@@ -2,7 +2,14 @@
 import { ref, shallowRef, onMounted, computed } from "vue";
 import { X, Plus, Play, FolderPlus, Trash2 } from "lucide-vue-next";
 import { library } from "./db";
-import { unpack, sourceZip, buildZip, saveFolder, slugFor } from "./files";
+import {
+  withManifest,
+  unpack,
+  sourceZip,
+  buildZip,
+  saveFolder,
+  slugFor,
+} from "./files";
 const props = defineProps({ query: String });
 const dialog = ref(),
   entry = shallowRef(),
@@ -86,8 +93,9 @@ function save() {
     const root = supported
       ? await window.showDirectoryPicker({ mode: "readwrite" })
       : null;
-    const files = unpack(
-      new Uint8Array(await entry.value.source.arrayBuffer()),
+    const files = withManifest(
+      unpack(new Uint8Array(await entry.value.source.arrayBuffer())),
+      name.value.trim(),
     );
     if (root) await saveFolder(root, key, files);
     else download(sourceZip(files, "projects/" + key + "/"), "-checkout");
@@ -180,8 +188,10 @@ function remove() {
     <template v-else>
       <footer>
         <button :disabled="busy" @click="run">
-          {{ busy ? "Working…" : "Rebuild" }}</button
-        ><button @click="download(entry.source, '-source')">Source ZIP</button
+          {{ busy ? "Working…" : "Rebuild" }}</button><button
+          @click="download(entry.source, '-source')"
+        >
+          Source ZIP</button
         ><button @click="download(buildZip(entry.html), '-build')">
           Build ZIP
         </button>
