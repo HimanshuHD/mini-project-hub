@@ -182,6 +182,54 @@ Measured the current public Pages deployment after PR #53, using Linux headless 
 
 The Pages Hub fetched projects.json and nearby.zip (HTTP 200, 63,511 bytes) in both viewport modes. Direct and embedded runner URLs resolved below the repository prefix. The existing lightweight compiler remains viable; the current Pages contexts do not expose shared memory, so do not assume an isolation-dependent npm runtime can boot. Controlled header configuration only demonstrates browser primitives; no actual provider boot, isolated app integration, cross-origin embedded runtime, blocked registry, physical mobile, Firefox or Safari verification was performed. #31–#33 remain open for provider, browser/hosting and licensing decisions. No hosting/header changes or consumer launch-policy changes are part of this slice.
 
+## Fixture benchmark and provider spike (#31)
+
+The approved multi-engine direction retains esbuild-wasm and evaluates an additional Node-compatible runtime rather than replacing the current compiler. The following benchmark uses **source-only** ZIPs with the named fixture title; npm fixtures have pinned direct dependencies and committed lockfiles. Files contain no node_modules or prebuilt artifacts. The reusable generator and benchmark are in `experiments/fixtures/` (repository-only, not in the production runner source ZIP). Run each npm fixture locally with npm ci, npm test and npm run build; all eight passed on Node 24.24.0. The static fixture has no package. Chromium 158.0.8127.0 on Linux, local Vite development runner: elapsed time from Build and test click to visible ready or failure, including startup probe and UI overhead, single cold sample per fixture (Vue 3 + Vite also warm). This is not a production performance budget; peak memory, network and device classes remain #33.
+
+| Test project | Local locked npm build/test | Browser compiler result | Elapsed | Evidence / limitation |
+| --- | --- | --- | --- | --- |
+| Vanilla HTML/CSS/JS | Not applicable | Passed | 2.12 s | Classic script and CSS |
+| Vue 3 + Vite | Passed | Passed | 4.01 s cold, 1.88 s warm | Vue SFC and bundled Vue |
+| Vue + Pinia | Passed | Passed | 3.55 s | Bundled Pinia |
+| Vue + Vue Router | Passed | Failed | 2.44 s | Missing vue-router (secondary compiler diagnostic) |
+| React + JSX | Passed | Failed | 1.59 s | Missing react and react-dom/client |
+| TypeScript | Passed | Passed | 2.89 s | Transpilation, not type checking |
+| SCSS | Passed | Failed | 1.91 s | Only plain Vue CSS supported |
+| Custom Vite plugins | Passed | Failed | 1.37 s | Virtual module unavailable without Vite plugin |
+| Large project | Passed | Passed | 5.59 s | 320 imported modules |
+
+The unsupported fixtures are deliberately valid npm projects. Failure is an engine limitation rather than justification for automatic escalation. Successful npm-declared fixture previews still stage for local admission.
+
+### Experimental WebContainer path
+
+An independent localhost-only experiment uses @webcontainer/api 1.6.4 with the existing cross-engine contract. It does not register a production provider or alter the Hub Pages workflow. The intended sequence uses the generated trusted Vue 3 + Vite fixture; script hooks are disabled during install, test/build/dev commands are fixed to the reviewed fixture, and the startup check requires the fixture render marker rather than a listening port.
+
+```mermaid
+flowchart TD
+  A[Select trusted Vue 3 + Vite source ZIP] --> B{Secure and isolated with shared memory?}
+  B -->|No| X[Blocked result, no runtime boot]
+  B -->|Yes| C[Boot experimental WebContainer]
+  C --> D[Mount clean locked source]
+  D --> E[npm ci with install hooks disabled]
+  E --> F{Install passed?}
+  F -->|No| Y[Failed result and cleanup]
+  F -->|Yes| G[npm run build]
+  G --> H[npm test]
+  H --> I{Required command checks passed?}
+  I -->|No| Y
+  I -->|Yes| J[npm run dev]
+  J --> K[Wait for server-ready]
+  K --> L[Open preview and validate render marker]
+  L -->|Pass| M[Passed experimental result]
+  L -->|Failure or timeout| Y
+  C -->|Error or timeout| Y
+  G -->|Nonzero exit| Y
+  M --> N[Stop and dispose]
+  Y --> N
+```
+
+**Observed blocker (31 Dec 2026):** controlled localhost Chromium exposes secure context, cross-origin isolation and SharedArrayBuffer. The provider bootstrap attempts external StackBlitz/WebContainer service-worker resources; the execution environment reports `ERR_CERT_AUTHORITY_INVALID` / service-worker SSL certificate registration error. Browser context certificate overrides do not establish trustworthy provider service-worker access. In a second controlled attempt, both the valid and intentionally broken dependency fixture stayed at Boot for 30 seconds and were stopped; the harness reported disposal. No provider commands ran in either attempt. No real provider install/build/test/server-render or warm second project completed; do not treat mocks as evidence of provider compatibility. Mock contract tests confirm denied capability never boots, successful synthetic sequence, failed install/test cannot pass, rendered readiness is required and disposal is repeat-safe. The next test must use a supported browser and trusted provider TLS/network path without weakening certificate checks. No production license accepted; [provider commercial guidance](https://webcontainers.io/enterprise) distinguishes POCs from production use. #31–#33 remain open for live provider, failure/recovery, browser/host, resource and licensing evidence.
+
 ## Local companion boundary
 
 Pair an approved Hub origin with a loopback-only service before sending source. Validate the origin and session on each request. Limit access to a disposable project directory and explicit operations. Never expose unrestricted shell, arbitrary host paths or inherited credentials. Require additional consent for LAN access. A temporary folder alone does not isolate hostile code. Restrict execution to trusted projects until a stronger isolation boundary is verified.
