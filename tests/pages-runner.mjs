@@ -13,9 +13,8 @@ const source = await readFile("dist/build-and-run.zip");
 const reviewed = (await discover(undefined, { published: true })).find(
   ({ meta }) => meta.id === "build-and-run",
 );
-assert.deepEqual(
-  source,
-  reviewed.zip,
+assert.ok(
+  source.equals(reviewed.zip),
   "Pages source must match the reviewed archive",
 );
 const sourceFiles = unzipSync(source);
@@ -40,9 +39,8 @@ const paths = (await readdir(output, { recursive: true, withFileTypes: true }))
   .sort();
 assert.deepEqual(Object.keys(built).sort(), paths);
 for (const path of paths)
-  assert.deepEqual(
-    Buffer.from(built[path]),
-    await readFile(join(output, path)),
+  assert.ok(
+    Buffer.from(built[path]).equals(await readFile(join(output, path))),
     path,
   );
 assert.ok(

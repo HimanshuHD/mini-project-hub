@@ -14,7 +14,8 @@ The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-h
 
 | Layer | Technology in use |
 | --- | --- |
-| Frontend | Vue 3.5.48, Composition API and JavaScript |
+| Frontend | Vue 3.5.48, Composition API and JavaScript, independent App.vue entry and focused view/components |
+| State | Pinia 3.0.4 workspace store; DOM lifecycle in Vue composables |
 | Toolchain | Vite 7.3.8 and Vue plugin 6.1.2; relative base `./` |
 | Styling and icons | CSS, Lucide Vue |
 | Uploaded frontend compilation | esbuild-wasm 0.28.2, Vue SFC compiler 3.5.48, bundled Pinia 3.0.4 |
@@ -23,7 +24,7 @@ The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-h
 | Tooling runtime | Node 22.13+ on 22.x or Node 24+; npm lockfile |
 | Future execution providers | Browser Node candidate and opted-in local Node; selection remains in Phase 1 |
 
-Exact dependencies live in the runner's [package.json](package.json) and [lockfile](package-lock.json). No new runtime provider, router or state library is introduced in this first infrastructure slice.
+Exact dependencies live in the runner's [package.json](package.json) and [lockfile](package-lock.json). The existing Pinia dependency now manages workspace state. No new runtime provider or router is introduced in this first infrastructure slice; the independent runner remains a single view until navigation is needed.
 
 The Pages builder now executes the runner as an independent package from the same reviewed source archive that is delivered for download.
 

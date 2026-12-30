@@ -1,10 +1,10 @@
-import { buildAndTest } from "../projects/build-and-run/src/runner/buildService.js";
+import { buildAndTest } from "../projects/build-and-run/src/services/buildService.js";
 import { withManifest, entryDetails } from "./checkout.js";
 import {
   fileFilter,
   readZip,
   slugFor,
-} from "../projects/build-and-run/src/runner/files.js";
+} from "../projects/build-and-run/src/utils/files.js";
 const decode = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
 export async function readSource(input) {
   if (input instanceof Blob) {

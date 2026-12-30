@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separate the app root, view, console, preview, toolbar and footer. Manage workspace state in Pinia and isolate split-pane and Hub bridge composables. Keep standalone and Hub verification behavior equivalent.
+
 - Produce the Pages runner and build ZIP using the standalone package scripts, dependencies and Vite configuration in a clean temporary source directory.
 
 - Document the reusable execution core, independent runner release and temporary catalog launches. Implementation remains planned.

@@ -67,6 +67,9 @@ test("Build and Run is a single listed, exportable project in both catalogs", as
     );
     assert.ok(!files["src/AddProject.vue"]);
     assert.ok(!files["src/importProject.js"]);
+    assert.ok(
+      !Object.keys(files).some((path) => path.startsWith("src/runner/")),
+    );
     assert.equal(meta.name, manifest.title);
     assert.equal(meta.order, manifest.order);
     assert.equal(meta.description, manifest.description);
@@ -74,7 +77,19 @@ test("Build and Run is a single listed, exportable project in both catalogs", as
     for (const path of [
       "index.html",
       "src/main.js",
-      "src/runner/Runner.vue",
+      "src/App.vue",
+      "src/views/RunnerView.vue",
+      "src/components/WorkspaceToolbar.vue",
+      "src/components/ConsolePane.vue",
+      "src/components/PreviewPane.vue",
+      "src/components/WorkspaceFooter.vue",
+      "src/stores/workspace.js",
+      "src/composables/useSplitPane.js",
+      "src/composables/useHubBridge.js",
+      "src/services/buildService.js",
+      "src/utils/files.js",
+      "src/integration/preview.js",
+      "src/assets/styles/main.css",
       "package-lock.json",
       "tests/runner.test.js",
     ])

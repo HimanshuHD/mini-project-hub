@@ -10,7 +10,7 @@ import {
   configFields,
   verifyImport,
 } from "./importProject.js";
-import { sourceZip } from "../projects/build-and-run/src/runner/files.js";
+import { sourceZip } from "../projects/build-and-run/src/utils/files.js";
 
 import { saveFolder } from "./checkout.js";
 const props = defineProps({ ids: Array });

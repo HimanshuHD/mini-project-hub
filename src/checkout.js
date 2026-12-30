@@ -1,5 +1,5 @@
 import { strToU8 } from "fflate";
-import { slugFor } from "../projects/build-and-run/src/runner/files.js";
+import { slugFor } from "../projects/build-and-run/src/utils/files.js";
 export async function saveFolder(root, slug, files, staged = false) {
   if (slug !== slugFor(slug)) throw Error("Invalid project folder.");
   const pkg = await (await root.getFileHandle("package.json")).getFile();
