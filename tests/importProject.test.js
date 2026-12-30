@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import {
   atRoot,
+  configFields,
   verifyImport,
   readSource,
   roots,
@@ -146,4 +147,20 @@ test("HTML goes to projects and a separate package with tests requires admission
     verifyImport({ ...direct.output, ...source }, fields, compile, pass),
     /Include package.json/,
   );
+});
+
+test("JSON metadata imports supported fields only", () => {
+  const bytes = strToU8(
+    JSON.stringify({
+      name: "Tool",
+      tags: ["daily"],
+      runtime: "custom",
+      id: "reserved",
+      files: ["secret"],
+      token: "unrelated",
+    }),
+  );
+  assert.deepEqual(configFields(bytes), { title: "Tool", tags: "daily" });
+  assert.throws(() => configFields(strToU8("bad")), /valid JSON/);
+  assert.throws(() => configFields(strToU8("[]")), /JSON object/);
 });

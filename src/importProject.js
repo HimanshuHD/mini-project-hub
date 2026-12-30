@@ -1,4 +1,4 @@
-import { declaresTests } from "../projects/build-and-run/src/runner/checks.js";
+import { buildAndTest } from "../projects/build-and-run/src/runner/buildService.js";
 import { withManifest } from "./checkout.js";
 import {
   fileFilter,
@@ -62,6 +62,7 @@ export function suggestions(files, fallback) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, ""),
+    category: "",
     description: str(pkg.description),
     version: str(pkg.version),
     tags: Array.isArray(pkg.keywords)
@@ -152,13 +153,48 @@ export async function verifyImport(
 
   if (output["package.json"] && !meta.files.includes("package.json"))
     throw Error("Include package.json in the manifest before importing.");
-  const staged = declaresTests(output);
+
   const listed = Object.fromEntries(meta.files.map((k) => [k, output[k]]));
-  await smokeTest(await compile(listed));
+  const { staged } = await buildAndTest(listed, compile, smokeTest);
   return {
     output,
     folder: fields.folder,
     staged,
     base: staged ? ".hub-pending/" : "projects/",
   };
+}
+
+// JSON app details are suggestions only. Never copy arbitrary config keys into the manifest.
+export function configFields(bytes) {
+  let data;
+  try {
+    data = decode(bytes);
+  } catch {
+    throw Error("Choose a valid JSON configuration file.");
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    throw Error("Expected a JSON object.");
+  const fields = {};
+  for (const key of [
+    "title",
+    "description",
+    "folder",
+    "category",
+    "version",
+    "buildCommand",
+    "runCommand",
+  ]) {
+    if (typeof data[key] === "string") fields[key] = data[key];
+  }
+  if (!fields.title && typeof data.name === "string") fields.title = data.name;
+  if (["static", "vite"].includes(data.runtime)) fields.runtime = data.runtime;
+  const tags = data.tags ?? data.keywords;
+  if (typeof tags === "string") fields.tags = tags;
+  else if (Array.isArray(tags) && tags.every((t) => typeof t === "string"))
+    fields.tags = tags.join(", ");
+  if (!Object.keys(fields).length)
+    throw Error(
+      "No supported metadata found. Include a title, description or tags.",
+    );
+  return fields;
 }

@@ -3,7 +3,7 @@ import { ref, shallowRef, onMounted, onUnmounted, computed } from "vue";
 import { X, Play, Trash2 } from "lucide-vue-next";
 import { library } from "./db";
 import { unpack, sourceZip, buildZip, slugFor } from "./files";
-import { declaresTests, smokeTest } from "./checks";
+import { buildAndTest } from "./buildService.js";
 import meta from "../../project.json";
 const dialog = ref(),
   entry = shallowRef(),
@@ -92,11 +92,9 @@ function run() {
     if (!input || input.size > 52428800)
       throw Error("Select a ZIP up to 50 MB.");
     const files = unpack(new Uint8Array(await input.arrayBuffer()));
-    const { compile } = await import("./compiler");
-    const html = await compile(files);
-    staged.value = declaresTests(files);
-    notice.value = "Running startup test…";
-    await smokeTest(html);
+    notice.value = "Building and checking startup…";
+    const { html, staged: pendingTests } = await buildAndTest(files);
+    staged.value = pendingTests;
     const p = {
       id: entry.value?.id || crypto.randomUUID(),
       created: Date.now(),
