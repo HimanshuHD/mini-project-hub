@@ -5,7 +5,11 @@
 [hidden]{display:none!important}.code{display:flex;align-items:stretch;margin:6px 0 12px;border-radius:12px;border:1px solid #cbd1e1;overflow:hidden}.code input{min-width:0;flex:1;border:0;border-radius:0;background:white;font-size:16px}.code button{display:grid;place-items:center;border-radius:0;color:#4353d9;min-width:48px}.code:focus-within{outline:2px solid #4353d9}#outWrap{margin-top:14px}#hint,#linkHint{margin:10px 0;color:#303f99}#manual label{font-weight:600}#invite{max-width:100%;width:100%}#addresses{max-width:100%;padding:8px}</style>
 <main><header><span style="color:#4353d9">◉ &nbsp;Nearby</span><small id=status role=status>Connecting…</small></header>
 <h1>Share over Wi-Fi</h1><p>Keep both tabs open until the transfer finishes.</p>
-<section><div class=row><label>This device &nbsp; <input id=nick maxlength=24 size=17></label><details id="invite"><summary>+ Connect a device</summary><p>Open the complete private Wi-Fi link on the other device. Keep the part after #. No pairing code is needed.</p><select id="addresses" aria-label="Network address" hidden></select><div id="linkWrap" hidden><label for="link" id="linkLabel">Room link</label>
+<section><div class=row><label>This device &nbsp; <input id=nick maxlength=24 size=17></label><details id="invite"><summary>+ Connect a device</summary><p>Choose the Wi-Fi address for the other device.</p><select id="addresses" aria-label="Network address" hidden></select><div id="shortInvite" hidden><p>Open this address on the other device and enter the code.</p>
+<strong id="joinUrl"></strong><p><button id="generate" type="button">Generate 6-digit code</button></p>
+<output id="pin" style="font:700 26px monospace;letter-spacing:4px"></output>
+<p id="pinStatus" role="status">One use within 2 minutes. Five attempts per code.</p></div>
+<p>Or share the full private link below to join without a code.</p><div id="linkWrap" hidden><label for="link" id="linkLabel">Room link</label>
 <div class="code"><input id="link" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" readonly onclick="this.select()"><button id="copylink" title="Copy Room link" aria-label="Copy Room link" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></svg></button></div></div><p id="linkHint" role="status"></p></details></div></section>
 <section id="manual" hidden>
 <h2>Pair two browsers</h2>
@@ -17,7 +21,7 @@
 <p id="hint" role="status"></p>
 <p>For automatic discovery, run node server.mjs on one computer and open its printed Wi-Fi link on all devices.</p>
 </section><section id="picker"><h2 id=count>1 &nbsp; Ready to share</h2><div id=devices></div></section>
-<section><h2>Choose files</h2><div id=drop><button id=pick>＋ Add files</button><input type=file multiple hidden id=files><p style="margin:10px 0 0">or drop here · up to 256 MiB per batch</p></div>
+<section><h2>Choose files</h2><div id=drop><button id=pick>＋ Add files</button><input type=file multiple hidden id=files><p style="margin:10px 0 0">or drop here · 50 files · 1 GB per batch</p></div>
 <div id=list></div><div class=row><span id=total></span><button class=primary disabled id=send>Send files ↗</button></div><p id=notice role=alert></p></section>
 <section id="observations" hidden>
 <details id="panel"><summary>Network devices · Host only</summary>
@@ -29,7 +33,7 @@
 <script type=module>
 const $=id=>document.getElementById(id)
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
-const id=random(),key=/^#[a-f0-9]{36}$/.test(location.hash)?location.hash.slice(1):'',limit=256*1024**2
+const id=random(),key=/^#[a-f0-9]{36}$/.test(location.hash)?location.hash.slice(1):'',limit=1_000_000_000
 window.onhashchange=()=>{if(location.hash.slice(1)!==key)location.reload()}
 let peers=[],selected='',queue=[],active=null,online=false
 $('nick').value=(/Android|iPhone/.test(navigator.userAgent)?'Phone':'Computer')
@@ -61,12 +65,17 @@ function roomLinks(host,links=[]){
  select.replaceChildren()
  for(const url of choices)el(select,'option',new URL(url).hostname).value=url
  select.hidden=choices.length<2
- select.onchange=()=>setCode('link',select.value)
- setCode('link',choices[0]||'')
+ const choose=url=>{
+   setCode('link',url)
+   $('shortInvite').hidden=!host
+   if(host)$('joinUrl').textContent=url?new URL('/join',url).href:'Open /join on this computer’s Wi-Fi address and port.'
+ }
+ select.onchange=()=>choose(select.value)
+ choose(choices[0]||'')
  $('linkHint').textContent=!choices.length?'No Wi-Fi address detected. Replace 127.0.0.1 in the host link with this computer’s Wi-Fi IPv4 address.':choices.length>1?'Choose the address matching your Wi-Fi adapter.':''
 }
 const name=()=>($('nick').value.trim()||'Device')+' · '+id.slice(0,4)
-const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB'
+const size=n=>n>=limit?(n/limit).toFixed(2)+' GB':n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB'
 const sum=q=>q.reduce((a,f)=>a+f.size,0)
 function el(parent,tag,label,action){
  const node=document.createElement(tag);node.textContent=label
@@ -87,7 +96,7 @@ function render(){
 }
 function add(files){
  const next=queue.concat([...files])
- if(sum(next)>limit||next.length>50){$('notice').textContent='Selection exceeds 50 files or 256 MiB. Try a smaller batch.';return}
+ if(sum(next)>limit||next.length>50){$('notice').textContent='Selection exceeds 50 files or 1 GB. Try a smaller batch.';return}
  $('notice').textContent='';queue=next;render()
 }
 $('pick').onclick=()=>$('files').click()
@@ -125,9 +134,28 @@ $('panel').ontoggle=()=>{
  clearInterval(refreshTimer)
  if($('panel').open){observed();refreshTimer=setInterval(observed,15000)}
 }
+let expires=0
+$('generate').onclick=async()=>{
+ $('generate').disabled=true
+ try{
+ const response=await fetch('/pin',{method:'POST',headers:{Authorization:key},signal:AbortSignal.timeout(5000)})
+ if(!response.ok)throw Error()
+ const pin=await response.json()
+ expires=pin.expires
+ $('pin').textContent=pin.code
+ $('pinStatus').textContent='Valid for 2 minutes. Generating another code replaces this one.'
+ }catch{$('pinStatus').textContent='Could not generate a code. Check the host connection.'}
+ finally{$('generate').disabled=false}
+}
 async function poll(){
  try{
- const {devices,messages,host,links}=await api()
+ const previousExpiry=expires
+ const {devices,messages,host,links,pinActive}=await api()
+ if(expires&&expires===previousExpiry&&(!pinActive||Date.now()>=expires)){
+   expires=0
+   $('pin').textContent=''
+   $('pinStatus').textContent='Code used or expired. Generate another to invite a device.'
+ }
  roomLinks(host,links)
  $('observations').hidden=!host
  const changed=!online||JSON.stringify(devices)!==JSON.stringify(peers)
@@ -190,7 +218,8 @@ async function start(peer,batch,offer){
  el(card,'h2',(batch?'Sending to ':'From ')+who)
  const info=el(card,'p','Connecting…'),bar=el(card,'progress',''),stats=el(card,'p',''),controls=el(card,'div','')
  bar.max=1;bar.value=0
- let ch,meta=batch?.map(({name,size})=>({name,size})),index=0,bytes=0,parts=[],received=[],since,done=false,accepted=false,timer
+ let lastPaint=-Infinity
+ let ch,meta=batch?.map(({name,size})=>({name,size})),index=0,bytes=0,fileBytes=0,parts=[],received=[],since,done=false,accepted=false,timer
  const fail=()=>finish('Connection interrupted. Check Wi-Fi and retry.')
  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')fail()}
  function timeout(ms=45000){clearTimeout(timer);timer=setTimeout(fail,ms)}
@@ -207,6 +236,9 @@ async function start(peer,batch,offer){
  const cancel=()=>{if(ch?.readyState==='open')ch.send('cancel');finish('Cancelled')}
  el(controls,'button','Cancel',cancel)
  function update(){
+ const now=performance.now()
+ if(now-lastPaint<100&&bytes<sum(meta))return
+ lastPaint=now
  const total=sum(meta),rate=bytes/Math.max(.05,(performance.now()-since)/1000)
  bar.value=total?bytes/total:1
  stats.textContent=Math.floor(bar.value*100)+'% · '+size(bytes)+' / '+size(total)+' · '+size(rate)+'/s · '+(rate?Math.ceil((total-bytes)/rate):0)+'s left'
@@ -243,7 +275,7 @@ async function start(peer,batch,offer){
  if(!meta){
  meta=JSON.parse(data)
  if(!Array.isArray(meta)||!meta.length||meta.length>50||meta.some(f=>typeof f.name!=='string'||!Number.isSafeInteger(f.size)||f.size<0)||sum(meta)>limit)return fail()
- info.textContent=meta.map(f=>f.name).join(', ')+' · '+size(sum(meta))
+ info.textContent=meta.map(f=>f.name).join(', ')+' · '+size(sum(meta))+(sum(meta)>268435456?' · Large batch. Keep this tab open and ensure enough memory and storage.':'')
  controls.replaceChildren()
  el(controls,'button','Accept',()=>{accepted=true;since=performance.now();timeout();controls.replaceChildren();el(controls,'button','Cancel',cancel);ch.send('accept')}).className='primary'
  el(controls,'button','Decline',cancel);card.scrollIntoView({behavior:'smooth'});return
@@ -253,7 +285,7 @@ async function start(peer,batch,offer){
  info.textContent=f.name
  if(data==='end'){
  const blob=new Blob(parts);if(blob.size!==f.size)return fail()
- received.push(blob);parts=[];index++;update()
+ received.push(blob);parts=[];fileBytes=0;index++;update()
  if(index===meta.length){
  ch.send('received');finish('Received · Save each file below',true)
  const urls=received.map((blob,i)=>{
@@ -263,8 +295,9 @@ async function start(peer,batch,offer){
  el(controls,'button','Dismiss',()=>{urls.forEach(u=>URL.revokeObjectURL(u));card.remove()})
  }
  }else{
- if(!(data instanceof ArrayBuffer)||bytes+data.byteLength>limit)return fail()
- parts.push(data);bytes+=data.byteLength;update()
+ if(!(data instanceof ArrayBuffer)||!data.byteLength||bytes+data.byteLength>limit||fileBytes+data.byteLength>f.size)return fail()
+ // Convert incoming buffers promptly so the browser can manage backing storage.
+ parts.push(new Blob([data]));fileBytes+=data.byteLength;bytes+=data.byteLength;update()
  }
  }catch{fail()}
  }

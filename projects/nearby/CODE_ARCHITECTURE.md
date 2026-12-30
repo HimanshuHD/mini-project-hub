@@ -4,7 +4,7 @@
 
 ## Current implementation and migration boundary
 
-Version 1.2.1 is a self-contained HTML and JavaScript client. It uses browser WebRTC data channels, a manual offer and answer exchange or optional HTTP polling for room signaling. The browser needs no build step. Node serves the room UI and provides local observations. Only the host can view them.
+Version 1.3.0 is a self-contained HTML and JavaScript client. It uses browser WebRTC data channels, a manual offer and answer exchange or optional HTTP polling for room signaling. A host-issued six-digit code can be redeemed once at /join for the existing room link. The Node service handles the signaling exchange. The browser needs no build step. Node serves the room UI and provides local observations. Only the host can view them.
 
 | Existing source | Responsibility today | Migration target |
 | --- | --- | --- |
