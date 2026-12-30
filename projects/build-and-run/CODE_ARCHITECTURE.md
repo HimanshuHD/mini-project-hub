@@ -87,9 +87,33 @@ The compatible API is `buildAndTest(files, compile, probe, report, options)`. Op
 
 See [package.json](package.json) and [package-lock.json](package-lock.json) for exact installed dependencies.
 
+## Implemented dependency direction (#30)
+
+The runtime and adapter are regular JavaScript services; neither imports Vue components, Pinia or the Hub. The same facade is used by both callers.
+
+```mermaid
+flowchart TD
+    V[RunnerView.vue] --> B[buildService.js]
+    H[Hub importProject.js] --> B
+    H --> A[projectAnalyzer.js]
+    B --> R[runtimeContract.js]
+    B --> E[browserEngine.js]
+    R --> A
+    R --> T[checks.js: declaresTests]
+    E --> R
+    E --> P[checks.js: smokeTest]
+    E -->|Lazy import| C[compiler.js]
+    C --> U[bundle.js]
+    V --> S[Workspace store]
+    V --> D[IndexedDB service]
+    V --> I[Preview instrumentation]
+```
+
+The coordinator owns run identity, check state and event ordering. The engine owns compilation/probing, and returns a disposable preview handle. The facade owns translation to the legacy HTML/staging result and disposes the transient run. The UI owns its visible sandbox and stored copy. Future adapters will use the same coordinator, but new provider folders below are proposed rather than present in the current source tree.
+
 ## Proposed folder structure
 
-The standalone Vue application now contains App.vue, views, components, stores, composables, services, utils, integration and assets/styles. Existing shared services have moved with their Hub callers. The following engine boundaries remain proposed for future implementation. Keep the current service contract stable during migration.
+The standalone Vue application now contains App.vue, views, components, stores, composables, services, utils, integration and assets/styles. Existing shared services have moved with their Hub callers. The current UI-independent runtime and first adapter live in services/runtimeContract.js and services/browserEngine.js. The following further folder boundaries remain proposed for future implementation. Keep the current service contract stable during migration.
 
 | Proposed path | Contents and ownership |
 | --- | --- |
@@ -126,9 +150,9 @@ flowchart TD
 ### Migration sequence
 
 1. Characterize existing behavior in [runner tests](tests/runner.test.js). Retain the public build service entry point for Hub imports.
-2. Extract a coordinator and normalized results. Wrap the current compiler first. Keep its output identical for existing fixtures.
+2. Extract a coordinator and normalized results. Wrap the current compiler first. Implemented in #30 (PR #55); output remains compatible for both callers.
 3. The workspace now uses focused components, Pinia and layout/host composables. Preserve the IndexedDB name, stable project ID and message protocol as further logic moves into the coordinator.
-4. Introduce capability detection with a disabled-by-default experimental adapter. Load optional dependencies only after selection.
+4. Capability detection is implemented in #29. Next evaluate a disabled-by-default experimental adapter in #31–#33. Load optional dependencies only after selection.
 5. Update the source allowlist, tests, README and change log in the same change as any file move. Remove compatibility paths only after checking all callers.
 
 ## Verification checklist

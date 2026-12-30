@@ -41,7 +41,61 @@ Keep the detected publishing runtime separate from the execution engine. A Vite 
 
 The browser engine is the only implemented adapter. It uses the existing lazy compiler and abortable sandbox startup probe; a declared npm test remains deferred. Cancellation is cooperative: an in-progress WebAssembly compile cannot be forcibly interrupted and stop waits for the adapter to settle. No Stop control, provider selection, catalog launch UI, registry access, persistent approval token or process isolation is added in this slice. A future adapter must cooperate with AbortSignal and implement its own resource cleanup, timeouts, output/permissions policy and bounded shutdown. Existing HTML preview ownership remains with the UI; the thin facade does not expose a long-lived runtime session to it yet.
 
-### Run contract
+### Implemented run lifecycle
+
+This diagram describes the coordinator in `runtimeContract.js`, not a future process/permission planner. A run produces one terminal result. Disposing a successful result releases the handle without publishing a second terminal event.
+
+```mermaid
+flowchart TD
+    A[Create input snapshot] --> B[SHA-256 source revision and analyzer]
+    B --> C[Create run ID and required checks]
+    C --> D[Adapter prepare]
+    D --> E[Adapter start]
+    E --> F{Valid preview and required checks?}
+    F -->|Yes| G{npm test deferred?}
+    G -->|Yes| H[Terminal: staged]
+    G -->|No| I[Terminal: passed]
+    F -->|No| J[Stop, release preview, dispose]
+    D -->|Error| J
+    E -->|Error| J
+    D -->|Stop or abort| K[Abort signal and wait for adapter]
+    E -->|Stop or abort| K
+    K --> J
+    J --> L{Aborted?}
+    L -->|Yes| M[Terminal: cancelled]
+    L -->|No| N[Terminal: failed]
+    H --> O[Facade copies HTML]
+    I --> O
+    O --> P[Stop and release handle, dispose once]
+    P --> Q[Return existing HTML and staging flag]
+```
+
+### Ordered event flow and stale-event rejection
+
+```mermaid
+sequenceDiagram
+    participant A as Engine adapter
+    participant C as Runtime coordinator
+    participant F as Build service facade
+    participant U as UI
+    A->>C: Progress with run ID and engine sequence
+    C->>C: Validate active run, kind and sequence
+    alt Accepted progress or valid check transition
+        C->>C: Increment coordinator sequence
+        C-->>F: Normalized event with timestamp
+        F-->>U: Progress title and message
+    else Wrong run, duplicate, stale or invalid event
+        C-->>A: Reject event
+    end
+    A-->>C: Disposable handle or error
+    C-->>F: One terminal result
+    F->>C: Dispose after copying HTML, or after failure
+    Note over A,C: Later progress/check messages are ignored
+```
+
+Required build and startup checks cannot be deferred. The only allowed deferred check is a declared npm test, which results in staging rather than admission. The coordinator accepts only increasing adapter sequence numbers, validates check transitions and emits a separate increasing public sequence per run. The current facade forwards progress, not a persistent runtime event subscription. Stop is cooperative and waits for an in-flight adapter to settle.
+
+### Target run contract extensions
 
 | Record | Minimum proposed fields |
 | --- | --- |
@@ -96,7 +150,7 @@ Eligibility permits a user-initiated handoff. It never grants write or publicati
 | host-review | Native or host-specific signals are present; review the actual requested operation |
 | review | Multiple roots, workspace, malformed metadata or conflicting manager declarations need clarification |
 
-The scanner inventories all selected files, including optional server code and tests. Literal import matching and a small native-dependency list are heuristic; dynamically computed imports, aliases, custom configuration, registry/transitive/native dependencies and script behavior cannot be proven by this report. A preview candidate is advisory, not an execution or admission authorization. A static publishing manifest can coexist with a Node server (Nearby). The existing Hub root chooser and runner HTML-entry requirement remain unchanged; a package-only project can be analyzed but cannot yet be launched. Existing build and startup checks still run unchanged, and declared tests remain pending local admission. #30 will consume this report in a reviewed operation-specific runtime contract.
+The scanner inventories all selected files, including optional server code and tests. Literal import matching and a small native-dependency list are heuristic; dynamically computed imports, aliases, custom configuration, registry/transitive/native dependencies and script behavior cannot be proven by this report. A preview candidate is advisory, not an execution or admission authorization. A static publishing manifest can coexist with a Node server (Nearby). The existing Hub root chooser and runner HTML-entry requirement remain unchanged; a package-only project can be analyzed but cannot yet be launched. Existing build and startup checks still run unchanged, and declared tests remain pending local admission. #30 consumes this report in the operation-specific runtime contract; actual command review and provider selection remain future work.
 
 ## Browser runtime feasibility
 

@@ -4,11 +4,11 @@
 
 ## Decision
 
-Adopt the [Hub-wide on-demand architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/ARCHITECTURE.md). The Hub and Required Build and Run are permanent, independently built Vue/Vite applications in one repository and one Pages artifact. Every consumer mini project is a temporary application launched on request from an approved source archive or upload. The runner owns the shared execution core and may be downloaded and run independently. The main Pages deployment never installs, tests or builds consumer projects.
+Adopt the [Hub-wide on-demand architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/ARCHITECTURE.md). The Hub and Required Build and Run are permanent, independently built Vue/Vite applications in one repository and one Pages artifact. Every consumer mini project is a temporary application launched on request from an approved source archive or upload. The runner owns the shared execution core and may be downloaded and run independently. The target main Pages deployment never installs, tests or builds consumer projects. Current Pages still retains compatibility builds until #49–#51.
 
 Keep a fast browser path for simple frontends. Select more capable runtimes only when the project requires them and the environment supports them. Start with a WebContainers feasibility study. Reserve native dependencies, host networking and persistent servers for an explicitly approved local environment.
 
-The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. All new engines, provider choices and delivery phases below are proposals. The Hub owns project registration, catalog publication and navigation. Build and Run owns the execution experience, reusable checks and temporary application lifecycle.
+The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. [PR #54](https://github.com/HimanshuHD/mini-project-hub/pull/54) adds source analysis; [PR #55](https://github.com/HimanshuHD/mini-project-hub/pull/55) adds the common runtime contract and first browser adapter. Additional engines, provider choices and on-demand consumer launches remain proposals. The Hub owns project registration, catalog publication and navigation. Build and Run owns the execution experience, reusable checks and temporary application lifecycle.
 
 ## Technology stack and deployment boundary
 
@@ -47,24 +47,35 @@ A user can open a ZIP in the standalone runner, or open the Hub's **+** form wit
 
 ```mermaid
 flowchart TD
-  A[Runner ZIP] --> C[Validate source]
-  B[Hub form · ZIP or folder] --> C
-  C --> D[Inspect entry and test declaration]
-  D --> E{Module script?}
-  E -->|No| F[Inline supported resources]
-  E -->|Yes| G[Bundle with esbuild and Vue compiler]
-  F --> H[Sandbox startup test]
-  G --> H
-  H -->|Failure| I[Show error and block addition]
-  H -->|Pass| J{Caller}
-  J -->|Runner| K[Save browser copy and show preview]
-  K -->|Add to Mini Hub| B
-  J -->|Hub| L{npm tests declared?}
-  L -->|Yes| M[Stage for local admission]
-  L -->|No| N[Offer checkout or ZIP export]
-  M -->|Local tests pass| O[Copy approved source into projects]
-  M -->|Fail| P[Keep outside catalog]
+  A[Runner ZIP] --> C[Filter and normalize source]
+  B[Hub form: ZIP or folder] --> C
+  C --> D[Shared buildAndTest facade]
+  D --> E[Snapshot source and compute revision]
+  E --> F[Project analyzer and required checks]
+  F --> G[Common execution contract]
+  G --> H[Lightweight browser engine]
+  H --> I{Module script?}
+  I -->|No| J[Inline supported resources]
+  I -->|Yes| K[Bundle with esbuild and Vue compiler]
+  J --> L[Sandbox startup test]
+  K --> L
+  L -->|Failure| M[Failed result and cleanup]
+  L -->|Pass| N{Declared npm test?}
+  N -->|Yes| O[Staged result]
+  N -->|No| P[Passed result]
+  O --> Q[Copy HTML and dispose runtime]
+  P --> Q
+  Q --> R{Caller}
+  R -->|Runner| S[Save browser copy and show preview]
+  S -->|Add to Mini Hub| B
+  R -->|Hub| T{Staged?}
+  T -->|Yes| U[Stage for local admission]
+  T -->|No| V[Offer checkout or ZIP export]
+  U -->|Local tests pass| W[Copy approved source into projects]
+  U -->|Fail| X[Keep outside catalog]
 ```
+
+The source report is advisory. The existing browser engine remains the only adapter; no automatic runtime selection or package installation takes place. The shared facade copies inert HTML before disposing its run; the actual visible iframe and saved copies remain UI-owned.
 
 Extraction or compilation failures also stop the run. Adding from a passing preview transfers source and title on request. The Hub verifies its selected files again. A browser startup pass alone cannot satisfy a declared npm test.
 
@@ -120,6 +131,33 @@ Prefer panels inside the workspace for execution review and results. Keep the Hu
 
 See [runtime evidence and test criteria](RUNTIME_ARCHITECTURE.md) for the constraints behind these choices.
 
+## Current and future engine architecture
+
+The solid paths below are implemented by #29 and #30. Dashed paths are future extensions, not an available runtime choice.
+
+```mermaid
+flowchart TD
+    A[Mini Project Hub] --> B[Shared build service]
+    C[Standalone Build and Run] --> B
+    B --> D[Source identity and project analyzer]
+    D --> E[Common runtime contract]
+    E --> F[Lightweight browser engine]
+    E -.-> G[Browser Node engine candidate]
+    E -.-> H[Local companion engine candidate]
+    F --> I[Execution result and ordered events]
+    G -.-> I
+    H -.-> I
+    I --> J[Facade: HTML and staging result]
+    J --> K[Runner console and preview]
+    J --> L[Hub admission checks]
+    classDef implemented fill:#d1fae5,stroke:#059669,color:#064e3b
+    classDef planned fill:#f3f4f6,stroke:#6b7280,color:#374151,stroke-dasharray:5 4
+    class A,B,C,D,E,F,I,J,K,L implemented
+    class G,H planned
+```
+
+The [code architecture](CODE_ARCHITECTURE.md) describes module dependencies, and the [runtime architecture](RUNTIME_ARCHITECTURE.md) describes execution states, ordered event handling and teardown.
+
 ## Proposed architecture
 
 ```mermaid
@@ -148,7 +186,7 @@ Every engine reports to the same console. The coordinator owns cancellation and 
 | Phase | Deliverable | Exit decision |
 | --- | --- | --- |
 | Baseline · delivered | Workspace, shared checks, saved copies, staged local tests and downloads | Preserve the [#16](https://github.com/HimanshuHD/mini-project-hub/issues/16) workflow |
-| 1 · Runtime architecture and feasibility | Analyzer, run contract, compatibility fixtures and browser runtime spike | Record support by browser and host, licensing assessment, cold-start cost and an adopt or defer decision |
+| 1 · Runtime architecture and feasibility | Analyzer (#29 complete), common contract (#30 PR #55), compatibility fixtures and browser runtime spike (#31–#33 pending) | Record support by browser and host, licensing assessment, cold-start cost and an adopt or defer decision |
 | 2 · Dependency-aware execution | Approved installs, real command output, tests, server readiness and cancellation | Clean source runs without uploaded dependencies. Failure, cancellation and changed source prevent admission |
 | 3 · Local execution and catalog migration | Opt-in host path, on-demand launch for all consumers and permanent-only Pages build | Demonstrate static, local-only and mixed temporary sessions, archive validation, rollback of infrastructure and cleanup |
 
@@ -171,7 +209,7 @@ flowchart TD
   E --> F[Verify infrastructure and catalog]
 ```
 
-In the deployed Hub, a consumer Run action opens the runner using a catalog source revision. The shared core selects an available engine, prepares a disposable workspace and runs applicable checks. After a successful startup, a temporary preview is available until the user stops or replaces it. A failed consumer does not break the permanent Hub. Downloads are explicit exports from verified results; user saves are independent of temporary cleanup. Backend and LAN requirements may require approved local execution. No permanent consumer backend or build deployment is included.
+In the target deployed Hub, a consumer Run action will open the runner using a catalog source revision. The shared core selects an available engine, prepares a disposable workspace and runs applicable checks. After a successful startup, a temporary preview is available until the user stops or replaces it. A failed consumer does not break the permanent Hub. Downloads are explicit exports from verified results; user saves are independent of temporary cleanup. Backend and LAN requirements may require approved local execution. No permanent consumer backend or build deployment is included.
 
 ## Proposed issue hierarchy
 
