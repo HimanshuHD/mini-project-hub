@@ -1,3 +1,4 @@
+import { projectPlan } from "./project-issues.js";
 import { createHash } from "node:crypto";
 import { readFile, appendFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -72,6 +73,14 @@ export async function planFor(input, lookup, read = readFile) {
     child = "",
     phases_only = false,
   } = input;
+  if (source === "project") {
+    if (parent || child || plan)
+      throw Error(
+        "Project mode uses only the project slug and optional phase filters",
+      );
+    return projectPlan(input.project || "", phase, phases_only);
+  }
+  if (input.project) throw Error("Project slug requires project mode");
   if (source === "plan") {
     if (parent || child || !/^[a-z0-9][a-z0-9-]{0,70}$/.test(plan))
       throw Error("Use a plan name only, without a path or extension");
@@ -130,9 +139,21 @@ export async function sync(input, api, report) {
     const marker = "<!-- mini-hub-tree:" + key + " -->";
     if (keys.has(key)) throw Error("Duplicate sibling title or key");
     keys.add(key);
-    const matches = issues.filter((i) => i.body?.includes(marker));
+    // Keep the original title-based marker for compatibility and a path marker for title edits.
+    const fileMarker = item.path
+      ? "<!-- mini-hub-tree:file-" + digest(item.path) + " -->"
+      : null;
+    const matches = issues.filter(
+      (i) =>
+        i.body?.includes(marker) ||
+        (fileMarker && i.body?.includes(fileMarker)),
+    );
     if (matches.length > 1)
       throw Error("Duplicate automation markers. Inspect the affected issues.");
+    if (item.number && matches.length && matches[0].number !== item.number)
+      throw Error(
+        "Explicit issue conflicts with existing marker in " + item.path,
+      );
     let issue = item.number ? lookup(item.number) : matches[0];
     if (!issue) {
       const same = issues.filter((i) => norm(i.title) === norm(item.title));
@@ -172,7 +193,7 @@ export async function sync(input, api, report) {
     }
     if (parent?.issue?.state === "closed" && attach)
       throw Error("Cannot add to closed parent #" + parent.issue.number);
-    const row = { key, marker, item, parent, depth, issue, attach };
+    const row = { key, fileMarker, marker, item, parent, depth, issue, attach };
     rows.push(row);
     for (const sub of item.children) await resolve(sub, row, depth + 1);
   }
@@ -199,23 +220,31 @@ export async function sync(input, api, report) {
     const action = !row.issue ? "Create" : row.attach ? "Attach" : "Reuse";
     if (input.apply === true) {
       if (!row.issue) {
-        const body = [
-          marker,
-          "",
-          item.children.length
-            ? "## Scope\n\n" +
-              item.children
-                .map((c) => "- " + (c.title || "#" + c.number))
-                .join("\n")
-            : "## Scope\n\n" + item.title,
-          "",
-          "## Completion",
-          "- [ ] Confirm scope and acceptance criteria",
-          "- [ ] Record verification or decision evidence",
-          "- [ ] Resolve follow-ups or track them separately",
-        ].join("\n");
+        const body = item.body
+          ? [marker, row.fileMarker, "", item.body].join("\n")
+          : [
+              marker,
+              "",
+              item.children.length
+                ? "## Scope\n\n" +
+                  item.children
+                    .map((c) => "- " + (c.title || "#" + c.number))
+                    .join("\n")
+                : "## Scope\n\n" + item.title,
+              "",
+              "## Completion",
+              "- [ ] Confirm scope and acceptance criteria",
+              "- [ ] Record verification or decision evidence",
+              "- [ ] Resolve follow-ups or track them separately",
+            ].join("\n");
         row.issue = await api("", { title: item.title, body });
-        await report(depth, "Created", row.issue.number, row.issue.title);
+        await report(
+          depth,
+          "Created",
+          row.issue.number,
+          row.issue.title,
+          item.path,
+        );
       }
       if (row.attach)
         await api("/" + parent.issue.number + "/sub_issues", {
@@ -229,6 +258,7 @@ export async function sync(input, api, report) {
         input.apply === true && row.attach ? "Attached" : action,
         row.issue?.number,
         row.issue?.title || item.title,
+        item.path,
       );
   }
   return rows;
@@ -236,6 +266,8 @@ export async function sync(input, api, report) {
 
 async function run() {
   const {
+    GITHUB_SERVER_URL,
+    GITHUB_SHA,
     GH_TOKEN,
     GITHUB_API_URL,
     GITHUB_REPOSITORY,
@@ -274,7 +306,7 @@ async function run() {
       ? "## Apply issue hierarchy"
       : "## Preview only · no writes",
   );
-  await sync(input, api, (depth, action, id, title) =>
+  await sync(input, api, (depth, action, id, title, path) =>
     write(
       "  ".repeat(depth) +
         "- " +
@@ -283,7 +315,18 @@ async function run() {
         (id ? "#" + id + " " : "") +
         "`" +
         title.replace(/[\r\n`]/g, " ") +
-        "`",
+        "`" +
+        (path
+          ? " · [Read brief](" +
+            GITHUB_SERVER_URL +
+            "/" +
+            GITHUB_REPOSITORY +
+            "/blob/" +
+            GITHUB_SHA +
+            "/" +
+            path +
+            ")"
+          : ""),
     ),
   );
 }

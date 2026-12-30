@@ -3,13 +3,16 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: Read phase headings from an issue, add one child, or use a saved Markdown plan
+        description: Choose project for detailed Markdown briefs or issue for basic checklist titles
         type: choice
-        options: [issue, single, plan]
+        options: [issue, single, plan, project]
         default: issue
         required: true
+      project:
+        description: Project mode only. Folder name such as build-and-run
+        type: string
       parent:
-        description: Parent number (e.g. 22). Leave blank only for saved plans
+        description: Parent number for issue or single mode. Leave blank for project and plan
         type: string
       phase:
         description: Optional phase number. Blank selects all phases

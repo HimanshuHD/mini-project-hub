@@ -129,3 +129,93 @@ test("existing unmarked child is reused by title under its own parent", async ()
   await f.run({ source: "single", child: "Existing", apply: true });
   assert.equal(f.writes.length, 0);
 });
+
+const detailed = { source: "project", project: "build-and-run", parent: "" };
+test("project mode previews full briefs and sends them unchanged under the existing parent", async () => {
+  const f = fixture();
+  const rows = await f.run(detailed);
+  assert.equal(rows.length, 25);
+  assert.deepEqual(
+    rows[0].item.children.map((p) => p.children.length),
+    [6, 8, 7],
+  );
+  assert.equal(f.writes.length, 0);
+  await f.run({ ...detailed, apply: true });
+  assert.equal(f.issues.length, 25);
+  assert.equal(f.parents.size, 24);
+  assert.equal(f.issues[0].body, body);
+  for (const row of rows.slice(1)) {
+    const created = f.issues.find((i) => i.title === row.item.title);
+    assert.ok(created.body.endsWith(row.item.body));
+    assert.match(created.body, /## Acceptance criteria/);
+    assert.match(created.body, /## Verification/);
+    assert.doesNotMatch(created.body, /Confirm scope and acceptance criteria/);
+  }
+  assert.match(f.issues[1].body, /```mermaid/);
+  const count = f.writes.length;
+  f.issues[2].body += "\nManual edit";
+  await f.run({ ...detailed, apply: true });
+  assert.equal(f.writes.length, count);
+  assert.ok(f.issues[2].body.endsWith("Manual edit"));
+});
+test("phase-only and legacy checklist runs share the same issue identities", async () => {
+  const f = fixture();
+  const root = await planFor(detailed);
+  f.issues[0].body = root.children
+    .map(
+      (c) =>
+        "## " +
+        c.title +
+        "\n" +
+        c.children.map((t) => "- [ ] " + t.title).join("\n"),
+    )
+    .join("\n");
+  await f.run({ apply: true, phases_only: true });
+  const original = f.issues[1].body;
+  await f.run({ ...detailed, phase: "1", apply: true });
+  assert.equal(f.issues.length, 10);
+  assert.equal(f.issues[1].body, original);
+  await f.run({ apply: true, phase: "1" });
+  assert.equal(f.issues.length, 10);
+  const preview = await f.run({ ...detailed, phases_only: true });
+  assert.equal(preview.length, 4);
+});
+test("rejects unsafe project names and mixed modes before writes", async () => {
+  const f = fixture();
+  for (const input of [
+    { project: "../demo" },
+    { phase: "4" },
+    { parent: "22" },
+    { child: "new" },
+    { plan: "example" },
+    { source: "issue" },
+  ]) {
+    await assert.rejects(f.run({ ...detailed, apply: true, ...input }));
+  }
+  assert.equal(f.writes.length, 0);
+});
+
+import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { projectPlan } from "../scripts/project-issues.js";
+test("new parent templates, optional references and malformed task bodies", async (t) => {
+  const base = await mkdtemp(join(tmpdir(), "briefs-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const dir = join(base, "demo/issues");
+  await mkdir(join(dir, "phase-2"), { recursive: true });
+  await writeFile(join(dir, "parent.md"), "# Demo\n\nA full parent body.");
+  await writeFile(
+    join(dir, "phase-2/phase.md"),
+    "# Second phase\n<!-- issue: 123 -->\n\nKeep original.",
+  );
+  const path = join(dir, "phase-2/task.md");
+  await writeFile(path, "# Task\n");
+  await assert.rejects(projectPlan("demo", "", false, base), /Invalid title/);
+  await writeFile(path, "# Task\n\n## Goal\n\n- [ ] Test");
+  const root = await projectPlan("demo", "", false, base);
+  assert.equal(root.number, undefined);
+  assert.equal(root.body, "A full parent body.");
+  assert.equal(root.children[0].number, 123);
+  assert.equal(root.children[0].children[0].body, "## Goal\n\n- [ ] Test");
+});

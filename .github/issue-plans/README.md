@@ -2,7 +2,21 @@
 
 Open **Actions → Create native sub-issues → Run workflow** on the default branch. Keep **Apply changes** off for a read-only preview. Inspect the Actions job summary, then run with the same inputs and Apply enabled. The workflow reads the latest plan on each run. Preview again after editing it.
 
-## Use an existing roadmap
+## Create issues with complete descriptions
+
+For [Build and Run](../../projects/build-and-run/issues/), choose **project**, enter **build-and-run** in Project and leave Parent, Plan and Child blank. The parent brief points to #22. Use the phase controls in the table below. Start with Phase **1** to review one phase and six tasks. Open the brief links in the preview summary to check the exact content before applying.
+
+Each new issue gets the Markdown after its title and optional reference, including headings, checklists and verification steps. Existing issues keep their current descriptions, even if an earlier run created a starter description. Edit those directly on GitHub. Adding a new task only requires committing its brief and rerunning the workflow.
+
+For another project, create the following files under `projects/<slug>/issues/`.
+
+- `parent.md` defines the root.
+- `phase-1/phase.md` defines the first phase. Repeat for subsequent phase numbers.
+- `phase-1/01-detect.md` and other task files appear in filename order. Keep filenames stable across edits.
+
+Start each file with a single `# Title` line. To reuse an existing issue, put a reference such as `<!-- issue: 22 -->` immediately below the title. Omit the reference to create a new issue. Write the full description below it. The workflow uses the checked-in text without an AI service.
+
+## Use an existing roadmap for starter descriptions
 
 For [Build and Run #22](https://github.com/HimanshuHD/mini-project-hub/issues/22), select **issue** and enter **22** in Parent number. Leave Plan and Child blank. No separate plan or pasted list is needed.
 
@@ -25,8 +39,8 @@ Copy [example.md](example.md) to a new lowercase filename in this directory. Use
 ## Behavior and limits
 
 - The workflow uses GitHub's [native sub-issue API](https://docs.github.com/en/rest/issues/sub-issues) and the repository GITHUB_TOKEN. No personal token is required. The repository must allow Actions to write issues.
-- It creates issue titles and starter descriptions. It does not generate detailed specifications or synchronize checkboxes, edits, ordering or deletions. Review the input for mentions or sensitive text before applying.
-- Generated descriptions include an invisible marker. Preserve it when editing. Keys use the root identity, phase number and normalized task path. Renaming a source task changes its key. Replace the source task with the existing issue number before renaming it to avoid duplicates.
+- Outside project mode, new issues receive starter descriptions. It does not generate detailed specifications or synchronize checkboxes, edits, ordering or deletions. Review the input for mentions or sensitive text before applying.
+- Generated descriptions include an invisible marker. Preserve it when editing. Keys use the root identity, phase number and normalized task path. In checklist mode, renaming a source task changes its key. Replace the source task with the existing issue number before renaming it to avoid duplicates.
 - Existing issues and pull requests are distinguished. Ambiguous matches, cycles and attempts to move an issue between parents stop the run. Use a number to disambiguate an existing issue. The workflow does not reopen closed issues or move existing children.
 - GitHub writes are sequential and not transactional. If a run stops, inspect the summary and retry the unchanged plan. The marker allows recovery after a successful creation followed by a failed attachment. Do not launch multiple apply runs together.
 - The workflow limits each plan to 100 selected nodes including its root and eight levels including ancestors. For larger plans select one phase at a time. GitHub's own limits and permissions still apply.
