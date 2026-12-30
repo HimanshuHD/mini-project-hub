@@ -1,13 +1,48 @@
 # Build and Run
 
-Use Node 22.13+ or 24+. Run npm ci, npm test and npm run dev from this folder. For a static build run npm run build and serve dist over HTTP with npm run preview.
+[Open the workspace](https://himanshuhd.github.io/mini-project-hub/?preview=build-and-run) · [Architecture and roadmap](ARCHITECTURE.md) · [Change history](CHANGELOG.md)
 
-Choose a trusted ZIP containing one index.html. Supports HTML, JavaScript modules, Vue SFCs with plain CSS and Pinia. The browser compiler does not install arbitrary dependencies or execute custom Vite plugins. Scripts may contact external services. The first module build loads WebAssembly. Browser copies use IndexedDB on the current origin.
+Build and Run is the Mini Project Hub's required preview tool. It also runs as a standalone Vue 3 and Vite application. Use it to try a trusted frontend ZIP, inspect build output, and decide whether to add the project to the Hub.
 
-Build and test checks for rendered content and startup errors in a sandbox. It does not run npm scripts. When opened through the Hub, click **Add to Mini Hub** after a fresh passing build to send only the source ZIP and title to the Hub for review. Rebuild saved copies first. Independent exports retain the Source ZIP download without requiring a Hub connection. The workspace and Hub form call src/runner/buildService.js for compilation and startup checks. Only the Hub manages metadata and checkout. This standalone app has no dependency on the Hub.
+## Try a project
 
-## Workspace
+1. Select **Choose ZIP** or drag a ZIP into the workspace. Include one project with an index.html entry. A wrapper folder is fine. Omit node_modules.
+2. Check the suggested project title and select **Build and test**.
+3. Follow extraction, compilation and the startup test in **Console**. The right pane shows the active operation, then the running app. On failure, read the last error and retry or choose a corrected ZIP.
+4. Use **Saved projects** to reopen a browser copy. Select **Rebuild and test** to enable Hub admission again.
 
-Choose a trusted ZIP, edit the title and select Build and test. Follow the elapsed-time console for extraction, build, startup, preview and app output. The right pane follows the active operation. Retry after a failure or select a corrected ZIP. The console reports the browser pipeline and does not provide a shell. Declared npm tests still run locally.
+Drag the divider or use the arrow keys, Home and End while it has focus. The console keeps at least 300 px and the preview 360 px. Double-click to restore 40/60. Below 674 px of available pane width the preview moves beneath the console.
 
-Drag the divider or focus it and use the arrow keys, Home or End. Double-click to restore the 40/60 split. The workspace stacks below 674 px of available pane width. Use Saved projects to reopen local builds.
+## What runs today
+
+| Input | Behavior |
+| --- | --- |
+| HTML, CSS and classic JavaScript | Inline supported local resources and launch a sandboxed preview. |
+| Supported JS or TS modules, Vue components and Pinia | Bundle with esbuild WebAssembly and the bundled Vue compiler. Use plain CSS. |
+| A package with a test script | Run the browser startup check and flag the remaining local npm test. |
+| Arbitrary npm dependencies, custom Vite plugins, native modules or a Node server | Use a compatible local environment. The browser console has no shell or npm installer. |
+
+Limits are 50 MiB compressed, 150 MiB expanded and 5,000 entries. The importer filters hidden files, dependency folders, common key files and build outputs. Keep the original ZIP as a backup. Remove secrets before import. Project scripts can still make network requests. A startup pass only checks initial rendering and startup errors.
+
+## Add to Mini Hub
+
+- **From a passing preview**, select **Add to Mini Hub**. The connected Hub receives the filtered source and title for review. Standalone exports have no connected Hub.
+- **From the Hub dashboard**, select **+** to open the separate ZIP or folder form. Review the detected runtime, suggested metadata, optional JSON settings and destination folder name. Both entry points share the build and startup checks.
+
+For projects with npm tests, review the staged code in `.hub-pending/<slug>/` and run `npm run admit -- <slug>` from the Hub root. This executes trusted project code locally. A failure blocks admission. Review the resulting source before committing. Publishing is a separate Git operation. The gallery makes listed source and build ZIPs public.
+
+## Storage and downloads
+
+Browser copies use IndexedDB on the current origin. Clearing site data removes them. **Source ZIP** exports filtered project files. **Build ZIP** exports the compiled preview as index.html. In the Hub header, **App source** and **App build** download the runner itself.
+
+## Run the standalone source
+
+Use Node 22.13+ on the 22.x line or Node 24+. From the extracted source root or this directory run
+
+```sh
+npm ci
+npm test
+npm run dev
+```
+
+For a production check, run `npm run build` followed by `npm run preview`. Serve the compiled dist folder over HTTP. The runner's own dependencies are installed here once. Uploaded projects use the browser compiler separately.

@@ -11,6 +11,7 @@
   "entry": "index.html",
   "visibility": "listed",
   "files": [
+    "ARCHITECTURE.md",
     "CHANGELOG.md",
     "README.md",
     "index.html",
