@@ -26,7 +26,7 @@ export function resolveFile(files, path, from = "") {
     if (Object.hasOwn(files, candidate)) return candidate;
   throw Error("Missing file or unsupported dependency: " + path);
 }
-export async function bundle(build, files, entry, vendors) {
+export async function bundle(build, files, entry, vendors, report = () => {}) {
   let counter = 0;
   const result = await build({
     entryPoints: [entry],
@@ -58,6 +58,12 @@ export async function bundle(build, files, entry, vendors) {
             contents: vendors[path],
           }));
           ctx.onLoad({ filter: /.*/, namespace: "project" }, ({ path }) => {
+            report(
+              path.endsWith(".vue")
+                ? "Compile Vue component"
+                : "Resolve module",
+              path,
+            );
             const ext = path.split(".").pop();
             if (ext === "vue") {
               const { descriptor: d, errors } = parse(strFromU8(files[path]), {

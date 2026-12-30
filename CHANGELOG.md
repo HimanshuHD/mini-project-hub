@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open Build and Run on a dedicated page while keeping the Hub add form separate.
 - Start Add Project with a full-width drop zone. Suggest metadata from uploaded HTML and package details and detect the runtime automatically.
 - Show metadata before upload in the Hub dialog, preserve manual edits and support optional JSON app configuration.
 - Send a freshly tested source ZIP from Build and Run to the Hub’s Add Project dialog without another upload.

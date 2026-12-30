@@ -11,7 +11,8 @@ const vendors = {
   pinia,
   "@vue/devtools-api": "export function setupDevtoolsPlugin(){}",
 };
-export async function compile(files) {
+export async function compile(files, report = () => {}) {
+  report("Read index.html", "Resolving styles, images and media");
   const doc = new DOMParser().parseFromString(
     strFromU8(files["index.html"]),
     "text/html",
@@ -46,14 +47,22 @@ export async function compile(files) {
     const src = script.getAttribute("src");
     if (src && external(src)) continue;
     if (script.type === "module") {
+      if (!init) report("Start esbuild", "Loading the WebAssembly compiler");
       init ??= esbuild.initialize({ wasmURL });
-      await init;
+      try {
+        await init;
+      } catch (e) {
+        init = undefined;
+        throw e;
+      }
       const entry = src || "__entry" + ++i + ".js";
+      report("Bundle modules", "esbuild · " + entry);
       const result = await bundle(
         esbuild.build,
         src ? files : { ...files, [entry]: strToU8(script.textContent) },
         entry,
         vendors,
+        report,
       );
       script.removeAttribute("src");
       script.textContent = result.js.replace(/<\/script/gi, "<\\/script");
@@ -61,6 +70,7 @@ export async function compile(files) {
         doc.head.appendChild(doc.createElement("style")).textContent =
           result.css;
     } else if (src) {
+      report("Inline script", src);
       script.textContent = strFromU8(files[resolveFile(files, src)]).replace(
         /<\/script/gi,
         "<\\/script",
