@@ -12,7 +12,7 @@ Keep other Hub projects free to choose their own stack. Nearby remains independe
 
 | Mode | Pairing | Data and limits |
 | --- | --- | --- |
-| Browser or Pages | Sender generates an offer, receiver applies it and returns an answer. Exchange fresh codes privately for each batch. | Direct WebRTC data channel. No Node requirement on client devices. |
+| Browser or Pages | Sender generates an offer, receiver applies it and returns an answer. Exchange fresh codes privately by text or by two QR scans per batch. | Direct WebRTC data channel. No Node requirement on client devices. |
 | Local service | Node serves the UI and exchanges room presence and signaling messages. A complete invitation URL or a six-digit code entered at the local /join address joins the room. | File bytes travel between peers. The loopback host may view cached IPv4 neighbours and passive mDNS announcements. |
 | Portable service | Running `node portable.mjs` generates `Nearby.mjs`. | One file plus Node 22 or later. No separate Hub, UI files or npm installation at runtime. |
 
@@ -91,7 +91,7 @@ flowchart LR
 
 Room names and mDNS names are unverified. Only joined peers are selectable. Cached addresses can be stale and never prove presence or authorization. Keep the observations endpoint restricted to the loopback host and valid room key. No router password, active scanning or consent bypass.
 
-Use the HTTP service only on trusted private networks. Keep the full invitation private. Avoid writing room keys, SDP codes or file contents to logs, analytics or history. A QR code grants the same access as its link. Use the Wi-Fi address for invitations and preserve the host-only loopback URL. A new server session invalidates old room links. Do not promise an internet relay or background delivery.
+Use the HTTP service only on trusted private networks. Keep the full invitation private. Avoid writing room keys, SDP codes or file contents to logs, analytics or history. Manual QR codes carry a single offer or answer. A future room-link QR would grant the same access as its link. Use the Wi-Fi address for invitations and preserve the host-only loopback URL. A new server session invalidates old room links. Do not promise an internet relay or background delivery.
 
 ## Phase 1 · Architecture migration
 

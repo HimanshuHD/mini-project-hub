@@ -10,7 +10,7 @@
 [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) tracks all three phases.
 
 1. **Architecture migration** — preserve existing sharing and export workflows while separating the transfer engine from the UI.
-2. **UX redesign** — introduce five views, responsive layouts and QR invitations.
+2. **UX redesign** — introduce five views, responsive layouts and room-link QR invitations.
 3. **Advanced transfers** — add streaming, recovery, concurrent transfers and opt-in local history.
 
 These are planned changes. The current browser app still runs without npm. Desktop packaging is [deferred under #13](https://github.com/HimanshuHD/mini-project-hub/issues/13).
@@ -22,6 +22,14 @@ Nearby is discovered from project.json. No import or build is needed. Open the c
 ## Browser only
 
 Open index.html in a WebRTC-capable browser on each device, or open Nearby from the Hub on both. No installation or build required. The dashboard thumbnail is non-interactive. Use Open tab. The first field accepts the other device’s full code, not a PIN. Choose files and press Send files to generate your own read-only offer. Use the icon at the right end of a field to copy it. Copy the full offer to the receiver through a private channel. The receiver pastes it and clicks Apply code, then returns the generated answer. Apply the answer on the sender and accept the request on the receiver. Codes contain connection details. Repeat for each batch. If a mobile file viewer blocks scripts, use the hosted Hub page or the server below.
+
+### Exchange browser codes by QR
+
+1. On the sender choose files, press **Send files**, then **Generate QR** next to Copy.
+2. On the receiver select **Scan QR**. Use the camera or choose a saved QR image. Press **Apply code** to generate the answer.
+3. Generate the answer QR on the receiver. Scan it on the sender and press **Apply code**. The receiver still needs to accept and save the files.
+
+Use Nearby’s scanner on both devices. A QR contains private WebRTC connection details, not a web link. Encoding and decoding happen locally. If the camera is blocked, use an HTTPS top-level tab or import an image. For long codes that do not fit, use Copy. Never share QR screenshots publicly.
 
 ## Join by six-digit code
 

@@ -2,6 +2,8 @@
 
 ## 1.3.0 · 2026-12-30
 
+- Generate and scan browser offer and answer QR codes locally, with camera, image and text options.
+
 - Join the local room with a one-use six-digit code. Keep direct invitations and browser-only manual pairing.
 - Raise the cumulative batch cap to 1 GB and retain 50 files. Reject excess bytes per file, reduce progress updates and collect incoming chunks as Blobs.
 
