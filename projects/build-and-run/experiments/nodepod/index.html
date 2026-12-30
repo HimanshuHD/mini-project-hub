@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nodepod feasibility lab</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font: 15px system-ui;
+        margin: 0;
+        color: #17243a;
+        background: #f1f5f9;
+      }
+      header {
+        padding: 20px 24px;
+        background: white;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0;
+      }
+      p {
+        margin: 8px 0;
+      }
+      button,
+      select {
+        font: inherit;
+        padding: 8px 12px;
+        border: 1px solid #94a3b8;
+        border-radius: 6px;
+        background: white;
+        color: inherit;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+        padding: 12px;
+      }
+      section {
+        background: white;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        overflow: hidden;
+        min-width: 0;
+      }
+      h2 {
+        font-size: 16px;
+        padding: 12px;
+        margin: 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        height: 55vh;
+        margin: 0;
+        background: #111827;
+        color: #e2e8f0;
+        padding: 16px;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 55vh;
+        border: 0;
+      }
+      #status {
+        font-weight: 600;
+      }
+      @media (max-width: 700px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Nodepod feasibility lab</h1>
+      <p>
+        Experimental reduced mode · trusted fixtures only · no Hub admission or
+        live development server.
+      </p>
+      <p id="capabilities"></p>
+      <label for="fixture">Fixture</label>
+      <select id="fixture" disabled></select>
+      <button id="run" disabled>Run fixture</button>
+      <button id="stop" disabled>Stop / clear</button>
+      <span id="status" role="status">Loading fixtures</span>
+      <p><a href="./nodepod-LICENSE.txt">Nodepod license</a></p>
+    </header>
+    <main>
+      <section>
+        <h2>Console</h2>
+        <pre id="log" aria-live="polite"></pre>
+      </section>
+      <section>
+        <h2>Built artifact preview</h2>
+        <iframe
+          id="preview"
+          title="Fixture preview"
+          sandbox="allow-scripts"
+        ></iframe>
+      </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

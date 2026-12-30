@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in Nodepod reduced-mode feasibility lab and locked source fixtures, without changing the production runtime or admission (#57).
+
 - Introduce a provider-independent execution contract, source revision, ordered events, required checks and disposable browser engine; preserve the existing preview and staging workflow.
 
 - Inventory source roots, dependencies, scripts, lockfiles and runtime capability evidence before preview; retain existing compiler and test gate.

@@ -115,6 +115,8 @@ Determine which projects can run safely on each target and which require an expl
 
 #### Context and dependencies
 
+Related existing experiment [#57](https://github.com/HimanshuHD/mini-project-hub/issues/57) evaluates Nodepod reduced mode. Attach it to the Phase 1 parent using the single-existing-issue workflow; it is not a generated task. See [runtime evidence](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57).
+
 The shipped compiler handles a curated subset of frontend projects. A package file cannot establish whether arbitrary commands, native dependencies or a server are required. Start from the current workspace in #16. Keep its lightweight path available throughout the study.
 
 #### Proposed flow

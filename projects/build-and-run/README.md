@@ -26,6 +26,19 @@ Drag the divider or use the arrow keys, Home and End while it has focus. The con
 
 Limits are 50 MiB compressed, 150 MiB expanded and 5,000 entries. The importer filters hidden files, dependency folders, common key files and build outputs. Keep the original ZIP as a backup. Remove secrets before import. Project scripts can still make network requests. A startup pass only checks initial rendering and startup errors.
 
+### Optional Nodepod feasibility lab
+
+The [separate experimental lab](https://himanshuhd.github.io/mini-project-hub/experiments/nodepod/) is planned for Pages and uses reviewed built-in fixtures, not arbitrary uploads. It is not the default engine or an admission route. Follow [#57](https://github.com/HimanshuHD/mini-project-hub/issues/57) and the [runtime evidence](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57). From the repository checkout, install runner dependencies first, then:
+
+```sh
+npm --prefix projects/build-and-run/experiments/nodepod ci --ignore-scripts
+npm --prefix projects/build-and-run/experiments/nodepod test
+npm --prefix projects/build-and-run/experiments/nodepod run build
+npm --prefix projects/build-and-run/experiments/nodepod run dev
+```
+
+The lab is repository-only; not included in the standalone runner source archive. Open localhost:4179 after building. Build success here means the lab bundles, not that a fixture's npm commands passed.
+
 ## Add to Mini Hub
 
 - **From a passing preview**, select **Add to Mini Hub**. The connected Hub receives the filtered source and title for review. Standalone exports have no connected Hub.

@@ -32,6 +32,10 @@ The runner is a standalone Vue project. All relative links below work from an ex
 | [db.js](src/services/db.js) | Store browser copies in IndexedDB | Retain existing data and never trust an old pass for new admission |
 | [project.json](project.json) | Stable ID, display fields, tags, ordering and export allowlist | Include every required source, test and document |
 
+### Repository-only provider experiments
+
+`experiments/nodepod/` owns an independent package and lockfile, `adapter.js` (common contract, reduced-mode command lifecycle), `artifact.js` (limited built HTML extraction and isolated marker probe), `main.js` (fixture selector and console), `build.mjs` (static lab, source fixture ZIPs and license), and adapter/browser probes. The separate Pages step publishes the lab under a relative base; neither the Hub nor standalone runner imports Nodepod. Provider readiness is not authorization to add projects.
+
 ## Current call flow
 
 ```mermaid
