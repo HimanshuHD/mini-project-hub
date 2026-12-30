@@ -367,14 +367,16 @@ function gather(pc){
  })
 }
 async function start(peer,batch,offer){
- if(typeof RTCPeerConnection==='undefined'){
+ let pc
+ try{pc=new RTCPeerConnection({iceServers:[]})}catch{
    if(batch)queue=batch
-   $('notice').textContent='WebRTC is unavailable. Open Nearby in a supported browser.'
+   $('notice').textContent='WebRTC could not start. Open Nearby in a full browser tab.'
+   if(!key)$('hint').textContent=$('notice').textContent
    render();return
  }
  if(!key&&batch)setCode('input','')
  if(!key)$('hint').textContent=batch?'Generating offer…':'Generating answer…'
- const pc=new RTCPeerConnection({iceServers:[]})
+
  const card=document.createElement('article');$('empty').hidden=true;$('history').after(card)
  const who=peers.find(p=>p.id===peer)?.name||'Device'
  el(card,'h2',(batch?'Sending to ':'From ')+who)
@@ -382,15 +384,23 @@ async function start(peer,batch,offer){
  bar.max=1;bar.value=0
  let lastPaint=-Infinity
  let ch,meta=batch?.map(({name,size})=>({name,size})),index=0,bytes=0,fileBytes=0,parts=[],received=[],since,done=false,accepted=false,timer
- let phase='pairing'
+ let phase=batch?'makingOffer':'readingOffer'
  const failures={
+  readingOffer:'The receiver could not apply the offer. Request a new offer and scan it directly in Nearby.',
+  makingOffer:'This browser could not create an offer. Reopen Nearby in a full browser tab.',
+  makingAnswer:'The receiver could not create a WebRTC answer. Try a different browser on this device.',
+  gathering:'Network address discovery failed on this device. Check local network permission and retry.',
+  returning:'The answer was created but the direct connection failed. Start a fresh offer and apply the answer on the sender immediately.',
   pairing:'Pairing could not finish. Use fresh codes from both tabs or rejoin the room.',
   connecting:'No direct connection. Keep both devices on the same non-guest Wi-Fi, allow local network access and retry.',
   approval:'No approval received. Keep both tabs open and accept the request within two minutes.',
   transfer:'File transfer stopped after data exchange began. Keep both tabs open and retry the batch.',
   receipt:'Delivery unconfirmed. Check the receiving device before sending again.'
  }
- const fail=()=>finish(failures[phase])
+ const fail=(error)=>{
+ const reason=['OperationError','InvalidStateError','NotAllowedError','NotSupportedError','TypeError','RTCError','SyntaxError'].includes(error?.name)?' ('+error.name+')':''
+ finish(failures[phase]+reason)
+ }
  async function answer(desc){
   if(done||pc.signalingState!=='have-local-offer')return
   if(!hasRoute(desc)){finish('The answer contains no network address. Generate a fresh answer on the receiver.');return}
@@ -489,8 +499,18 @@ async function start(peer,batch,offer){
    return
  }
  if(batch)bind(pc.createDataChannel('files'))
- else{pc.ondatachannel=e=>bind(e.channel);await pc.setRemoteDescription(offer)}
- await pc.setLocalDescription()
+ else{
+   pc.ondatachannel=e=>bind(e.channel)
+   await pc.setRemoteDescription(offer)
+   if(done)return
+   phase='makingAnswer'
+ }
+ const description=await (batch?pc.createOffer():pc.createAnswer())
+ if(done)return
+ await pc.setLocalDescription(description)
+ if(done||ch?.readyState==='open')return
+ phase='gathering'
+ if(!key)$('hint').textContent='Finding a local network address…'
  info.textContent='Finding a network address…'
  await gather(pc)
  if(done||ch?.readyState==='open')return
@@ -499,15 +519,15 @@ async function start(peer,batch,offer){
    if(key&&!batch)api({to:peer,data:{unreachable:true}}).catch(()=>{})
    return
  }
- phase=batch?'pairing':'connecting'
+ phase=batch?'pairing':key?'connecting':'returning'
  info.textContent=batch?'Waiting for the receiver’s answer…':'Waiting for the sender to connect…'
  if(!done&&!key&&ch?.readyState!=='open'){
    $('outLabel').textContent=batch?'Your generated offer':'Your generated answer'
    setCode('out',JSON.stringify(pc.localDescription)||'')
-   $('hint').textContent=batch?'Offer ready. Copy or generate QR, then apply the returned answer here.':'Answer ready. Return it by QR or copy it to the sender.'
+   $('hint').textContent=batch?'Offer ready. Copy or generate QR, then apply the returned answer here.':'Answer ready. Apply it on the sender now. Accept appears here after the file request arrives.'
    $('manual').scrollIntoView({behavior:'smooth'})
  }else if(!done&&key)await api({to:peer,data:{[batch?'offer':'answer']:pc.localDescription}})
- }catch{fail()}
+ }catch(error){fail(error)}
 }
 render()
 </script></html>

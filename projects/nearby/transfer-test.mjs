@@ -23,6 +23,12 @@ class Peer {
   createDataChannel() {
     return (this.channel = {});
   }
+  createOffer() {
+    return { type: "offer" };
+  }
+  createAnswer() {
+    return { type: "answer" };
+  }
   setLocalDescription() {
     this.localDescription = {
       type: this.channel?.receiver ? "answer" : "offer",
@@ -186,3 +192,24 @@ assert.equal(noRoute.run("active"), null);
 assert.equal(noRoute.run("$('out').value"), "");
 assert.match(noRoute.run("$('hint').textContent"), /No WebRTC network address/);
 console.log("Empty WebRTC route stops before sharing the offer.");
+
+for (const [method, expected] of [
+  ["setRemoteDescription", /could not apply the offer/],
+  ["createAnswer", /could not create a WebRTC answer/],
+]) {
+  const broken = client();
+  const original = Peer.prototype[method];
+  try {
+    Peer.prototype[method] = () => {
+      throw new TypeError("private details");
+    };
+    await broken.run("start")("a", null, { sdp: "a=candidate:fixture" });
+    const hint = broken.run("$('hint').textContent");
+    assert.match(hint, expected);
+    assert(!hint.includes("private details"));
+    assert.equal(broken.run("active"), null);
+  } finally {
+    Peer.prototype[method] = original;
+  }
+}
+console.log("Receiver offer and answer diagnostics passed.");
