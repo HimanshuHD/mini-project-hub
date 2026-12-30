@@ -9,7 +9,7 @@ Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.j
 ## Snapshot · 30 Dec 2026
 
 - **On main** — PR #7 added the issue-first workflow, #2 added Build and Run and #8 added catalog discovery.
-- **Catalog** — Nearby is present on main. Build and Run now lives in projects/build-and-run with standalone tests and its own project.json. The Hub + opens an in-place dialog.
+- **Catalog** — Nearby supports manual pairing and a portable Node service (node portable.mjs). Test host-only observations on physical networks under #5. Desktop packaging is deferred under #13. Build and Run now lives in projects/build-and-run with standalone tests and its own project.json. The Hub + opens an in-place dialog.
 - **Open bugs and checks** — No confirmed bug recorded here. Test browser permissions and persistence (#2), mobile gallery and deployment (#8), and transfers between real devices (#3).
 - **PR #12** — Add Project lives in the Hub and reuses Build and Run modules. Test the selected source before saving. Packages declaring npm tests still require local admission. Verify browser permissions and mobile layout after merge. Existing metadata editing remains separate.
 

@@ -2,6 +2,7 @@ import http from "node:http";
 import { networkInterfaces } from "node:os";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { snapshot, isHost } from "./network.mjs";
 const page = readFileSync(new URL("index.html", import.meta.url));
 const key = randomBytes(18).toString("hex"),
   peers = new Map();
@@ -26,6 +27,15 @@ http
         req.headers.origin !== "http://" + req.headers.host
       )
         throw Error();
+      if (req.url === "/network") {
+        if (!isHost(req)) {
+          res.writeHead(403);
+          return res.end();
+        }
+        res.setHeader("Content-Type", "application/json");
+        return res.end(JSON.stringify(await snapshot()));
+      }
+      if (req.url !== "/") throw Error();
       let body = "";
       for await (const chunk of req) {
         body += chunk;
@@ -46,6 +56,7 @@ http
       }
       res.end(
         JSON.stringify({
+          host: isHost(req),
           devices: [...peers]
             .filter(([k]) => k !== id)
             .map(([id, v]) => ({ id, name: v.name })),
@@ -61,13 +72,16 @@ http
     console.log(
       "Nearby • Open the same private link on both devices. Ctrl+C stops discovery.",
     );
+    console.log("Host only • http://127.0.0.1:" + port + "/#" + key);
     let interfaces = {};
     try {
       interfaces = networkInterfaces();
     } catch {
-      console.log("http://127.0.0.1:" + port + "/#" + key);
+      console.log(
+        "Use your Wi-Fi IPv4 address in place of 127.0.0.1 on other devices.",
+      );
     }
     for (const a of Object.values(interfaces).flat())
-      if (a.family === "IPv4")
+      if (a.family === "IPv4" && !a.internal)
         console.log("http://" + a.address + ":" + port + "/#" + key);
   });
