@@ -2,6 +2,12 @@
 
 [App decisions](ARCHITECTURE.md) · [Execution contracts](RUNTIME_ARCHITECTURE.md) · [Setup](README.md)
 
+## Approved integration and build boundaries
+
+See the [Hub-wide architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/ARCHITECTURE.md). The independently buildable runner owns an engine-agnostic core usable for catalog launches, user uploads and admission checks. The Vue workspace binds to the coordinator. Hub integration uses a versioned message protocol for source handoff, launch lifecycle and explicit add requests; never expose the host integration channel to the previewed consumer. Preserve the existing shared build service facade until both callers migrate. No required Hub imports in the runner.
+
+The permanent Hub and runner use separate package scripts, lockfiles and output directories. The future Pages builder packages only approved consumer sources and metadata without invoking their dependencies, tests or build commands. Consumer builds use temporary engine workspaces, and the optional paired local service remains separate from the browser bundle. A CLI may be useful for explicit local verification but is not a consumer build step in the main workflow.
+
 ## Current code map
 
 The runner is a standalone Vue project. All relative links below work from an extracted source ZIP. Hub paths are repository context and are deliberately excluded from the standalone dependency graph.
@@ -81,12 +87,12 @@ Move one responsibility at a time. The following paths are proposed under the st
 | --- | --- |
 | src/workspace/ | WorkspacePage.vue, ProjectToolbar.vue, ConsolePane.vue, PreviewPane.vue and SplitHandle.vue |
 | src/composables/ | useRunSession.js, useSplitPane.js and useSavedProjects.js for Vue bindings |
-| src/core/ | analyzeProject.js, planRun.js, coordinator.js, events.js and verification.js with no Vue imports |
+| src/core/ | analyzeProject.js, planRun.js, coordinator.js, events.js, verification.js and run lifecycle with no Vue imports |
 | src/engines/browser/ | Current HTML compiler, virtual file resolver and SFC bundler |
 | src/engines/webcontainer/ | Optional capability probe, mount, install, process and teardown adapter |
 | src/engines/local/ | Optional client for the paired companion. Keep privileged service code outside the browser bundle |
 | src/io/ | Archive policy, file normalization, storage, migration and export |
-| src/integration/ | Hub message channel and preview console bridge with separate schemas |
+| src/integration/ | Versioned Hub launch/source and add-project message channel, preview console bridge with separate schemas |
 | tests/unit/ | Pure analyzer, state, resolver and policy tests |
 | tests/contracts/ | Common engine expectations, failure events and disposal |
 | tests/fixtures/ | Minimal HTML, Vue, invalid ZIP, npm, test failure and mixed-app inputs |
@@ -120,6 +126,6 @@ flowchart TD
 ## Verification checklist
 
 - Run npm ci, npm test and npm run build in the standalone source. Repeat from an extracted catalog ZIP outside the repository.
-- At Hub root run npm ci, npm test, npm run check:projects, npm run build and npm run build:pages. Use trusted fixtures because project checks can execute scripts.
+- At Hub root run npm ci, npm test, npm run build and npm run build:pages. Current npm run check:projects executes project scripts and may be run deliberately with trusted fixtures. After #49, verify the main Pages pipeline contains no consumer installation, script or build execution. Exercise consumers only through explicit test/launch or admission sessions.
 - Run the Hub browser suite after the Pages build. Exercise both entry points, runtime detection, invalid input, retry, stored copies, pointer and keyboard controls and mobile stacking.
-- Check both source and production archives. Serve the static build under a nested URL, verify the WebAssembly asset and confirm no required imports escape the project.
+- Check the runner source and production archives, approved catalog source archives and on-demand verified exports. Serve the static build under a nested URL, verify the WebAssembly asset and confirm no required imports escape the project.

@@ -1,5 +1,7 @@
 # Build and Run
 
+[Approved Hub architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/ARCHITECTURE.md) · [Implementation roadmap](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/ISSUES.md). Build and Run remains an independently buildable and downloadable application. In the target architecture, consumer projects launch on demand through its shared core. The main Pages pipeline only builds the Hub and runner. The usage guide below describes current capabilities until the migration is implemented.
+
 [Open the workspace](https://himanshuhd.github.io/mini-project-hub/?preview=build-and-run) · [App architecture](ARCHITECTURE.md) · [Code architecture](CODE_ARCHITECTURE.md) · [Execution and isolation](RUNTIME_ARCHITECTURE.md) · [Change history](CHANGELOG.md)
 
 Build and Run is the Mini Project Hub's required preview tool. It also runs as a standalone Vue 3 and Vite application. Use it to try a trusted frontend ZIP, inspect build output, and decide whether to add the project to the Hub.

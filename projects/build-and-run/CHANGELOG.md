@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document the reusable execution core, independent runner release and temporary catalog launches. Implementation remains planned.
+
 - Show build progress and sandbox output in a dedicated console with a resizable preview.
 
 - Share compilation and startup checks through buildService.js while keeping the ZIP preview independent.

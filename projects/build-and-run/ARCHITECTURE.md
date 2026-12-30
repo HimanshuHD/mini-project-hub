@@ -4,9 +4,11 @@
 
 ## Decision
 
+Adopt the [Hub-wide on-demand architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/ARCHITECTURE.md). The Hub and Required Build and Run are permanent, independently built Vue/Vite applications in one repository and one Pages artifact. Every consumer mini project is a temporary application launched on request from an approved source archive or upload. The runner owns the shared execution core and may be downloaded and run independently. The main Pages deployment never installs, tests or builds consumer projects.
+
 Keep a fast browser path for simple frontends. Select more capable runtimes only when the project requires them and the environment supports them. Start with a WebContainers feasibility study. Reserve native dependencies, host networking and persistent servers for an explicitly approved local environment.
 
-The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. All new engines, provider choices and delivery phases below are proposals. The Hub owns project registration and publishing. Build and Run owns the execution experience and the reusable browser checks.
+The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. All new engines, provider choices and delivery phases below are proposals. The Hub owns project registration, catalog publication and navigation. Build and Run owns the execution experience, reusable checks and temporary application lifecycle.
 
 ## Current implementation
 
@@ -117,34 +119,28 @@ Every engine reports to the same console. The coordinator owns cancellation and 
 | Baseline · delivered | Workspace, shared checks, saved copies, staged local tests and downloads | Preserve the [#16](https://github.com/HimanshuHD/mini-project-hub/issues/16) workflow |
 | 1 · Runtime architecture and feasibility | Analyzer, run contract, compatibility fixtures and browser runtime spike | Record support by browser and host, licensing assessment, cold-start cost and an adopt or defer decision |
 | 2 · Dependency-aware execution | Approved installs, real command output, tests, server readiness and cancellation | Clean source runs without uploaded dependencies. Failure, cancellation and changed source prevent admission |
-| 3 · Local execution and publication | Opt-in host path, independent CI builds and separate static/server delivery | Demonstrate static, local-only and mixed projects, rollback and cleanup without leaking credentials |
+| 3 · Local execution and catalog migration | Opt-in host path, on-demand launch for all consumers and permanent-only Pages build | Demonstrate static, local-only and mixed temporary sessions, archive validation, rollback of infrastructure and cleanup |
 
 If the browser runtime fails feasibility, retain the compiler and local admission path. Replan phase 2 around the approved local adapter before offering npm execution.
 
-## Project publishing
+## Project publication and temporary launch
 
-**Today** the Hub validates listed projects, runs supported declared tests, builds static output using the Hub toolchain and publishes through Pages. The following target adds independent production builds and explicit routing for server-backed apps.
+**Today** the Hub validates listed projects, runs supported declared tests, builds static consumer output with its toolchain and publishes it through Pages.
+
+**Target** separates admission, infrastructure deployment and consumer runtime. Admission tests are executed explicitly for the exact source before registration. The Pages workflow builds and tests the Hub and Required runner with their own package commands and packages only reviewed listed consumer source. It never executes consumer npm scripts. Include only source approved for public delivery and validated allowlisted files. Keep credentials, private entries, dependency caches and generated artifacts out.
 
 ```mermaid
 flowchart TD
-  A[Verified source and metadata] --> B[Review files and commit]
-  B --> C[Pull request checks]
-  C --> D[Clean project workspace]
-  D --> E[Install locked dependencies if needed]
-  E --> F[Run required tests and production build]
-  F -->|Failure| G[Keep last successful release]
-  F -->|Pass| H{Delivery type}
-  H -->|Static| I[Validate assets and exports]
-  H -->|Mixed| J[Verify separate API target]
-  J -->|Available| I
-  J -->|Missing| G
-  H -->|Local only| K[Publish instructions and approved downloads only]
-  I --> L[Publish Pages artifact from main]
-  L --> M[Check gallery, project URL and downloads]
-  M -->|Regression| N[Redeploy known good artifact]
+  A[Main branch] --> B[Build Hub]
+  A --> C[Build Required runner]
+  A --> D[Pack approved consumer source]
+  B --> E[Assemble Pages artifact]
+  C --> E
+  D --> E
+  E --> F[Verify infrastructure and catalog]
 ```
 
-A browser preview is not a release artifact. Rebuild from reviewed source. Exclude secrets, caches, local state and node_modules. Check the repository URL prefix and independently extract the source and build downloads.
+In the deployed Hub, a consumer Run action opens the runner using a catalog source revision. The shared core selects an available engine, prepares a disposable workspace and runs applicable checks. After a successful startup, a temporary preview is available until the user stops or replaces it. A failed consumer does not break the permanent Hub. Downloads are explicit exports from verified results; user saves are independent of temporary cleanup. Backend and LAN requirements may require approved local execution. No permanent consumer backend or build deployment is included.
 
 ## Proposed issue hierarchy
 
@@ -161,7 +157,7 @@ flowchart TD
   B --> B3[Test gates and preview readiness]
   C --> C1[Pairing and local execution]
   C --> C2[Backend and mixed projects]
-  C --> C3[Independent CI and rollback]
+  C --> C3[On-demand launch and artifact validation]
 ```
 
-These are draft issue titles. Add real issue links after creation. Keep the delivered workspace issue separate from the future parent. Each child should specify acceptance tests, failure cases, dependencies and evidence. Close a phase after its exit decision and all remaining work are recorded.
+The live roadmap is [#22](https://github.com/HimanshuHD/mini-project-hub/issues/22), with phases [#28](https://github.com/HimanshuHD/mini-project-hub/issues/28), [#35](https://github.com/HimanshuHD/mini-project-hub/issues/35) and [#44](https://github.com/HimanshuHD/mini-project-hub/issues/44). The [single issue plan](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/ISSUES.md) contains all briefs. Keep the delivered workspace issue separate from the future parent. Each child should specify acceptance tests, failure cases, dependencies and evidence. Close a phase after its exit decision and all remaining work are recorded.
