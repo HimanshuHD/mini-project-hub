@@ -22,6 +22,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             projects/build-and-run/package-lock.json
+            projects/build-and-run/experiments/nodepod/package-lock.json
       - name: Install Hub dependencies
         run: npm ci
       - name: Test Hub
@@ -33,6 +34,11 @@ jobs:
         run: npm run build:pages
       - name: Verify Required runner Pages artifacts
         run: node tests/pages-runner.mjs
+      - name: Build opt-in Nodepod feasibility lab (trusted fixtures only)
+        run: |
+          npm --prefix projects/build-and-run/experiments/nodepod ci --ignore-scripts
+          npm --prefix projects/build-and-run/experiments/nodepod test
+          npm --prefix projects/build-and-run/experiments/nodepod run build -- ../../../../dist/experiments/nodepod
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

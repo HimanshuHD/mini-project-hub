@@ -23,16 +23,6 @@ output and interact with running applications.
 - [x] Startup verification
 - [x] Mini Project Hub integration
 
-#### Agreed architecture — on-demand execution (30 Dec 2026)
-
-- [ ] Hub and Required Build and Run are the only applications installed, tested and production-built by the main Pages deployment workflow. Build and Run uses its own Vue/Vite toolchain and remains usable as an independent source/build ZIP.
-- [ ] Publish an approved catalog and allowlisted source archives for listed on-demand projects. Pages does not install, test or compile consumer apps during deployment. Private source and secrets stay out of the public artifact.
-- [ ] Launch Nearby and all future consumer projects only on user request through Build and Run. Resolve source revision, select a supported engine, run applicable checks, show console and temporary preview, then stop and dispose the session. Unsupported requirements have actionable fallbacks.
-- [ ] Preserve the separate Hub Add Project form and require applicable tests before admitting a source revision. Admission and any later run remain distinct from publication. No automatic host escalation.
-- [ ] Document the permanent/on-demand metadata migration, shared runtime contract and issue hierarchy; verify standalone downloads, gated admission and on-demand lifecycle before closing this roadmap.
-
-The approved Hub architecture is independent micro-frontends in the same repository. Browser composition uses the existing iframe and versioned host integration. Runtime provider selection remains a Phase 1 decision.
-
 #### Architecture
 
 Maintain three proposed execution paths.
@@ -70,9 +60,9 @@ requirements and environment capabilities.
 - [ ] Backend application support
 - [ ] Native dependency compatibility
 - [ ] Local service pairing and permissions
-- [ ] On-demand launch and Pages build separation
-- [ ] Runtime and temporary delivery classification
-- [ ] Temporary artifacts and release validation
+- [ ] Independent project build pipelines
+- [ ] Static and backend deployment classification
+- [ ] Production artifact validation
 
 #### Architectural principles
 
@@ -103,7 +93,7 @@ requirements and environment capabilities.
 - [ ] Supported runtime matrix documented
 - [ ] Standalone exports verified
 - [ ] Hub integration verified
-- [ ] Hub and Build and Run deployment and on-demand consumer launch verified
+- [ ] Production deployment verified
 - [ ] Architecture and release documentation updated
 
 ## Phase 1 — Runtime architecture and feasibility
@@ -114,6 +104,8 @@ requirements and environment capabilities.
 Determine which projects can run safely on each target and which require an explicit fallback.
 
 #### Context and dependencies
+
+Related existing experiment [#57](https://github.com/HimanshuHD/mini-project-hub/issues/57) evaluates Nodepod reduced mode. Attach it to the Phase 1 parent using the single-existing-issue workflow; it is not a generated task. See [runtime evidence](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57).
 
 The shipped compiler handles a curated subset of frontend projects. A package file cannot establish whether arbitrary commands, native dependencies or a server are required. Start from the current workspace in #16. Keep its lightweight path available throughout the study.
 
@@ -134,9 +126,6 @@ flowchart TD
 - [ ] Architecture decision approval
 
 #### Acceptance criteria
-
-- [ ] Evaluate both standalone and embedded launches, including the on-demand consumer path. Preserve the permanent Hub and runner builds; record supported engines and fallback before Phase 2.
-
 
 - [ ] Every fixture has a tested route or an actionable refusal. Record technical, licensing and performance evidence before approving a provider.
 - [ ] Preserve standalone exports and the separate Hub add form.
@@ -178,9 +167,6 @@ Existing archive filter and Hub runtime detection. See the Phase 1 plan under #2
 
 #### Acceptance criteria
 
-- [ ] Analyze catalog source archives and user uploads through the same deterministic analyzer. Keep project publishing runtime, proposed permanent/on-demand launch policy and runtime capability separate; never execute scripts during detection.
-
-
 - [ ] HTML without npm and a Vue project with bundled imports stay on the lightweight path.
 - [ ] A multi-root workspace or native requirement is flagged with a specific reason.
 
@@ -220,9 +206,6 @@ Capability report and existing buildService.js tests. See the Phase 1 plan under
 - [ ] Wrap the existing compiler with prepare, start, stop and dispose operations and ordered events.
 
 #### Acceptance criteria
-
-- [ ] Define the UI-independent run contract for user uploads and catalog launches, with source identity, events, disposable preview handle, result and teardown. Keep the existing shared Hub admission facade and the standalone runner independent.
-
 
 - [ ] The existing Hub form and standalone runner still receive equivalent HTML and staging results.
 - [ ] An adapter failure emits one terminal result and disposal is safe to repeat.
@@ -304,9 +287,6 @@ Current Pages deployment and a controlled test host. See the Phase 1 plan under 
 
 #### Acceptance criteria
 
-- [ ] Test catalog source fetch, direct standalone and embedded launches on the actual hosting prefix, including unavailable isolation and a blocked provider; no consumer app is prebuilt to bypass the capability test.
-
-
 - [ ] Each tested browser and host combination records its version, observed capabilities and outcome.
 - [ ] An unsupported browser receives a clear fallback without losing the current compiler.
 
@@ -387,9 +367,6 @@ All Phase 1 evidence issues. See the Phase 1 plan under #22.
 
 #### Acceptance criteria
 
-- [ ] Record the approved on-demand model and chosen provider/fallback. Identify which catalog inputs remain blocked and what the Hub can offer without running a permanent consumer build.
-
-
 - [ ] Every supported input maps to a selected path with links to evidence.
 - [ ] A deferred browser runtime leaves an actionable local alternative and revised Phase 2 scope.
 
@@ -439,9 +416,6 @@ flowchart TD
 
 #### Acceptance criteria
 
-- [ ] Demonstrate a listed consumer starting from approved source on user request, with streamed stages and cleanup. No dependency installation or build of consumer projects takes place in the main Pages workflow.
-
-
 - [ ] A clean supported ZIP reaches a ready preview. Failure, cancellation or changed source prevents approval and stale messages cannot revive a run.
 - [ ] Preserve standalone exports and the separate Hub add form.
 - [ ] Record unresolved constraints and assign follow-up work before closing the phase.
@@ -482,9 +456,6 @@ Phase 1 execution contract. See the Phase 2 plan under #22.
 
 #### Acceptance criteria
 
-- [ ] Create an isolated temporary workspace for each catalog launch or upload; bind it to the exact source revision and dispose it on replacement or close.
-
-
 - [ ] Two consecutive runs with identical filenames resolve their own content.
 - [ ] Rejected paths and oversized archives leave no partial workspace.
 
@@ -524,9 +495,6 @@ Virtual filesystem and package manager policy. See the Phase 2 plan under #22.
 - [ ] Install only inside the run workspace and capture sanitized output and exit status.
 
 #### Acceptance criteria
-
-- [ ] Install consumer dependencies only when an approved run or explicit admission check requests them. Do not install consumer packages during the Hub deployment workflow.
-
 
 - [ ] A clean compatible app resolves its declared imports without changing Hub dependencies.
 - [ ] Denial, registry errors and install failure stop the run before scripts or preview.
@@ -648,9 +616,6 @@ Install plan, workspace and output events. See the Phase 2 plan under #22.
 
 #### Acceptance criteria
 
-- [ ] Execute the declared required checks in the temporary run/admission session, with independent exit statuses. Do not dispatch these commands from the main Pages deployment.
-
-
 - [ ] A passing fixture records each required result against the selected source revision.
 - [ ] A failed or missing required script blocks admission. A project without tests never receives a fabricated test pass.
 
@@ -690,9 +655,6 @@ Command runner and terminal events. See the Phase 2 plan under #22.
 - [ ] Separate process start, port readiness, first response and application startup.
 
 #### Acceptance criteria
-
-- [ ] Open an on-demand catalog application's preview after readiness and close it with its session. A stopped server cannot leave a live or eligible preview.
-
 
 - [ ] The right pane displays the current stage until a working preview loads.
 - [ ] A port collision, startup timeout or early exit shows a recoverable error without stale content.
@@ -734,9 +696,6 @@ Lifecycle contract and server adapter. See the Phase 2 plan under #22.
 
 #### Acceptance criteria
 
-- [ ] Stop, replace and close catalog launches safely; discard temporary workspace, preview URLs, processes and stale events while preserving explicit saves.
-
-
 - [ ] Cancelling twice is safe and a new run starts without receiving previous output.
 - [ ] A cleanup failure is reported and cannot silently grant an admission result.
 
@@ -777,9 +736,6 @@ All Phase 2 execution and cleanup contracts. See the Phase 2 plan under #22.
 
 #### Acceptance criteria
 
-- [ ] Separate repeatable catalog launch results from admission. A new or changed source revision must pass all applicable required checks before registration; pending, failed or cancelled tests cannot authorize addition. Existing Hub metadata form stays separate.
-
-
 - [ ] Both paths approve the same passing fixture and show which checks were completed.
 - [ ] Failed, cancelled, stale and pending checks cannot place a project in the live catalog.
 
@@ -803,17 +759,17 @@ Automatic commits or publishing.
 
 #### Objective
 
-Provide an explicit path for host-dependent projects, migrate Pages to permanent infrastructure and approved source-only consumer entries, and verify temporary artifacts.
+Provide an explicit path for host-dependent projects and publish only independently verified deliverables.
 
 #### Context and dependencies
 
-A static gallery delivers the Hub and Required runner; consumer applications execute on demand. Host-level needs and browser previews need separate permissions. Use the Phase 2 execution contract and gate results. Review host privileges before enabling local execution.
+A static gallery cannot run a persistent backend. Host-level needs and browser previews need separate permissions and release targets. Use the Phase 2 execution contract and gate results. Review host privileges and delivery ownership before enabling local execution.
 
 #### Proposed flow
 
 ```mermaid
 flowchart TD
-  A["Select catalog source"] --> B["Pair if required"] --> C["Run temporary session"] --> D["Export or dispose"]
+  A["Pair trusted client"] --> B["Verify locally"] --> C["Build independently"] --> D["Publish approved artifacts"]
 ```
 
 #### Work breakdown
@@ -822,13 +778,13 @@ flowchart TD
 - [ ] Backend application support
 - [ ] Native dependency compatibility
 - [ ] Local service pairing and permissions
-- [ ] On-demand launch and Pages build separation
-- [ ] Runtime and temporary delivery classification
-- [ ] Temporary artifacts and release validation
+- [ ] Independent project build pipelines
+- [ ] Static and backend deployment classification
+- [ ] Production artifact validation
 
 #### Acceptance criteria
 
-- [ ] Demonstrate a static app, a mixed frontend and API, and a local-only service. Confirm cleanup, access boundaries, and recovery after a failed run. Verify Pages builds only the Hub and runner and delivers approved consumer sources.
+- [ ] Demonstrate a static app, a mixed frontend and API, and a local-only service. Confirm cleanup, access boundaries and rollback to a previous working artifact.
 - [ ] Preserve standalone exports and the separate Hub add form.
 - [ ] Record unresolved constraints and assign follow-up work before closing the phase.
 
@@ -867,9 +823,6 @@ Approved host execution design and pairing policy. See the Phase 3 plan under #2
 - [ ] Create disposable per-project workspaces with resource limits and controlled shutdown.
 
 #### Acceptance criteria
-
-- [ ] Use the same provider-independent contract for the independently downloaded runner and the Hub. Require explicit pairing and approval for host execution of trusted projects; never escalate automatically.
-
 
 - [ ] A paired client can start and stop one reviewed fixture and inspect its status.
 - [ ] An unpaired request or unsupported version cannot start work.
@@ -1009,40 +962,38 @@ Permanent shared credentials and unrestricted host filesystem access.
 
 [App architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/ARCHITECTURE.md) · [Implementation guide](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/RUNTIME_ARCHITECTURE.md)
 
-### On-demand launch and Pages build separation
+### Independent project build pipelines
 <!-- id: BR-P3-T05 -->
 
 #### Objective
 
-Make catalog consumers build and run only on explicit request. Separate the permanent Pages build from on-demand project execution.
+Build each publishable project independently from its reviewed manifest and source.
 
 #### Current constraint
 
-The gallery currently builds listed Vite consumers using the shared Hub toolchain and checks listed project scripts in the Pages workflow.
+The gallery currently relies on a shared toolchain for project builds.
 
 #### Dependencies
 
-Runtime detection, run contract, admission and delivery classification. See #29, #30, #43 and #50.
+Delivery classification and existing Pages workflow. See the Phase 3 plan under #22.
 
 #### Implementation checklist
 
-- [ ] Build the Hub and Required Build and Run separately with their own commands and lockfiles in Pages. Remove consumer package installation, test execution and build commands from that workflow.
-- [ ] Generate the catalog from reviewed manifests and allowlisted listed source archives. Preserve private filtering and metadata integrity.
-- [ ] Route each consumer Run action through the shared Build and Run coordinator with isolated dependencies, checks, live progress, temporary preview and cleanup.
+- [ ] Prepare clean jobs with pinned runtimes, declared dependencies and isolated output directories.
+- [ ] Run required tests before collecting artifacts. Keep previous successful output available on failure.
 
 #### Acceptance criteria
 
-- [ ] The main Pages workflow builds and tests only the Hub and runner; a deliberately unlaunchable consumer does not execute a script or block infrastructure deployment merely because its runtime fails. Invalid public source metadata is rejected or excluded explicitly.
-- [ ] Two independent consumer fixtures with different dependency needs run on demand without changing either permanent app's dependencies. No consumer build exists in the Pages output.
-- [ ] Failed or cancelled executions surface diagnostics and leave the catalog and permanent applications usable.
+- [ ] Two apps with different dependency versions build without modifying the Hub lockfile.
+- [ ] A failing test or missing manifest file prevents publication of an incomplete gallery.
 
 #### Verification
 
-Inspect the Pages artifact and instrument commands to prove that consumer lifecycle scripts never run in the deployment workflow. Launch static and npm fixtures on demand, exercise failure and cleanup, and validate private filtering.
+Compare independent and gallery builds, including a plain HTML fixture with no npm step.
 
 #### Out of scope
 
-Permanent consumer builds, unattended remote execution and automatic infrastructure provisioning.
+Running arbitrary unreviewed uploads in privileged CI.
 
 #### Definition of done
 
@@ -1051,16 +1002,16 @@ Permanent consumer builds, unattended remote execution and automatic infrastruct
 
 [App architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/ARCHITECTURE.md) · [Implementation guide](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/RUNTIME_ARCHITECTURE.md)
 
-### Runtime and temporary delivery classification
+### Static and backend deployment classification
 <!-- id: BR-P3-T06 -->
 
 #### Objective
 
-Classify permanent applications and on-demand consumer launch requirements without conflating catalog metadata with engine capability.
+Classify static, local-only, server-backed and mixed delivery explicitly.
 
 #### Current constraint
 
-Current manifests use static/vite to describe the toolchain; that value does not tell whether a project needs backend, native or LAN capabilities.
+A project can have a static UI and still require a separately hosted service.
 
 #### Dependencies
 
@@ -1068,22 +1019,21 @@ Phase 1 detection and runtime decision. See the Phase 3 plan under #22.
 
 #### Implementation checklist
 
-- [ ] Propose and validate executionMode (permanent/on-demand); only infrastructure identities are eligible for permanent builds. Migrate current manifests and default new consumers to on-demand.
-- [ ] Distinguish browser compiler, compatible browser Node and approved local Node capabilities. Resolve actual requirements from source and environment, including backend readiness and scoped network permission.
-- [ ] Preserve stable catalog IDs and document migration of existing direct preview/download URLs.
+- [ ] Define required metadata, supported defaults and detection evidence for each delivery type.
+- [ ] Determine which entries receive a preview, local instructions or a separately approved endpoint.
 
 #### Acceptance criteria
 
-- [ ] Existing consumer manifests route to on-demand launch without requiring manual runtime selection. Only Hub and Required Build and Run can be permanently deployed.
-- [ ] Missing capabilities return a clear blocked or local-required state without silent escalation. Backend processes and local services have no persistent Pages deployment.
+- [ ] Static apps retain current URLs and local-only apps clearly explain their prerequisites.
+- [ ] Missing backend targets block a mixed release instead of publishing a broken preview.
 
 #### Verification
 
-Validate old manifests, invalid modes, static and mixed fixtures, native and LAN requirements, unavailable browser runtime and existing launch links.
+Validate old manifests, ambiguous entries, a missing API target and a complete mixed fixture.
 
 #### Out of scope
 
-Provisioning infrastructure, permanent consumer deployment or selecting a paid provider.
+Provisioning infrastructure or selecting a paid provider.
 
 #### Definition of done
 
@@ -1092,40 +1042,38 @@ Provisioning infrastructure, permanent consumer deployment or selecting a paid p
 
 [App architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/ARCHITECTURE.md) · [Implementation guide](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/RUNTIME_ARCHITECTURE.md)
 
-### Temporary artifacts and release validation
+### Production artifact validation
 <!-- id: BR-P3-T07 -->
 
 #### Objective
 
-Verify permanent Hub and runner release artifacts, consumer source archives and user-requested temporary build exports.
+Verify the gallery, independent downloads and rollback path before release sign-off.
 
 #### Current constraint
 
-A successful build does not guarantee correct nested URLs, independent ZIP contents or a clean disposable session.
+A successful compilation can still ship broken asset paths or incomplete source archives.
 
 #### Dependencies
 
-On-demand launch and Pages build separation (#49), runtime classification (#50) and verified run results (#43).
+Independent CI build and artifact classification. See the Phase 3 plan under #22.
 
 #### Implementation checklist
 
-- [ ] Inspect the Pages artifact: Hub and runner static output, approved consumer source/catalog, and no compiled consumer bundles or dependency folders.
-- [ ] Extract the runner source and build ZIPs outside the repository and verify direct launch; verify catalog source archive integrity, exclusions and nested URLs.
-- [ ] Validate optional user-requested temporary build/source downloads, bind them to the verified revision and ensure session disposal does not delete explicit saves.
+- [ ] Extract source and production ZIPs separately. Validate allowed files, exclude caches and inspect nested URLs.
+- [ ] Check the published catalog, app entry, assets and download integrity against the reviewed build.
 
 #### Acceptance criteria
 
-- [ ] Permanent Hub and runner release can be validated and rolled back independently of individual failed consumer runs.
-- [ ] Listed source archives are complete and approved for public delivery; private entries, secrets and caches are excluded.
-- [ ] A fresh consumer run can export a valid supported artifact; failed, cancelled or stale results do not produce an approved export.
+- [ ] A clean source install and a nested static deployment both run with the expected version.
+- [ ] A corrupted archive or broken asset blocks promotion and identifies the previous known good release.
 
 #### Verification
 
-Rehearse a nested Pages deployment and independent runner exports. Inspect static and npm consumer source archives, launch them on demand, export a verified build, inject failure and confirm recovery.
+Run an isolated deployment rehearsal with a missing file and document recovery steps and evidence.
 
 #### Out of scope
 
-Permanent consumer build ZIPs in Pages, credentials, local state and dependency caches.
+Shipping credentials, local state or dependency caches.
 
 #### Definition of done
 

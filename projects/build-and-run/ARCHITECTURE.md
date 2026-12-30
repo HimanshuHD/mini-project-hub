@@ -254,3 +254,7 @@ flowchart TD
 ```
 
 The live roadmap is [#22](https://github.com/HimanshuHD/mini-project-hub/issues/22), with phases [#28](https://github.com/HimanshuHD/mini-project-hub/issues/28), [#35](https://github.com/HimanshuHD/mini-project-hub/issues/35) and [#44](https://github.com/HimanshuHD/mini-project-hub/issues/44). The [single issue plan](https://github.com/HimanshuHD/mini-project-hub/blob/main/projects/build-and-run/ISSUES.md) contains all briefs. Keep the delivered workspace issue separate from the future parent. Each child should specify acceptance tests, failure cases, dependencies and evidence. Close a phase after its exit decision and all remaining work are recorded.
+
+### Additional browser npm candidate (#57)
+
+Evaluate Nodepod reduced mode separately from WebContainer and the production esbuild-wasm engine. See the [candidate comparison, execution flow and observed blockers](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57). No production engine selection, consumer deployment change or admission approval follows from this experiment.

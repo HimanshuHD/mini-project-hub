@@ -39,7 +39,7 @@ Keep the detected publishing runtime separate from the execution engine. A Vite 
 | `stop()` / `dispose()` | Abort signal, stop adapter, release preview and dispose once; late preview released before teardown |
 | `buildAndTest(...)` | Compatibility facade copies the inert HTML and disposes the transient engine; UI keeps its own sandbox and admission gate |
 
-The browser engine is the only implemented adapter. It uses the existing lazy compiler and abortable sandbox startup probe; a declared npm test remains deferred. Cancellation is cooperative: an in-progress WebAssembly compile cannot be forcibly interrupted and stop waits for the adapter to settle. No Stop control, provider selection, catalog launch UI, registry access, persistent approval token or process isolation is added in this slice. A future adapter must cooperate with AbortSignal and implement its own resource cleanup, timeouts, output/permissions policy and bounded shutdown. Existing HTML preview ownership remains with the UI; the thin facade does not expose a long-lived runtime session to it yet.
+The browser engine is the only production adapter. It uses the existing lazy compiler and abortable sandbox startup probe; a declared npm test remains deferred. Cancellation is cooperative: an in-progress WebAssembly compile cannot be forcibly interrupted and stop waits for the adapter to settle. No Stop control, provider selection, catalog launch UI, registry access, persistent approval token or process isolation is added in this slice. A future adapter must cooperate with AbortSignal and implement its own resource cleanup, timeouts, output/permissions policy and bounded shutdown. Existing HTML preview ownership remains with the UI; the thin facade does not expose a long-lived runtime session to it yet.
 
 ### Implemented run lifecycle
 
@@ -229,6 +229,42 @@ flowchart TD
 ```
 
 **Observed blocker (31 Dec 2026):** controlled localhost Chromium exposes secure context, cross-origin isolation and SharedArrayBuffer. The provider bootstrap attempts external StackBlitz/WebContainer service-worker resources; the execution environment reports `ERR_CERT_AUTHORITY_INVALID` / service-worker SSL certificate registration error. Browser context certificate overrides do not establish trustworthy provider service-worker access. In a second controlled attempt, both the valid and intentionally broken dependency fixture stayed at Boot for 30 seconds and were stopped; the harness reported disposal. No provider commands ran in either attempt. No real provider install/build/test/server-render or warm second project completed; do not treat mocks as evidence of provider compatibility. Mock contract tests confirm denied capability never boots, successful synthetic sequence, failed install/test cannot pass, rendered readiness is required and disposal is repeat-safe. The next test must use a supported browser and trusted provider TLS/network path without weakening certificate checks. No production license accepted; [provider commercial guidance](https://webcontainers.io/enterprise) distinguishes POCs from production use. #31–#33 remain open for live provider, failure/recovery, browser/host, resource and licensing evidence.
+
+### Nodepod reduced-mode experiment (#57)
+
+The independent repository lab pins `@r1ck404/nodepod@1.11.2` and uses the same run contract, with a separate relative-base Pages artifact at `/mini-project-hub/experiments/nodepod/`. It is opt-in, absent from the catalog and standalone runner export. The workflow packages source-only fixtures but never executes their npm commands in CI. Users explicitly select a bundled reviewed fixture; no arbitrary ZIP, credentials, project registration, persistence or admission. Vanilla remains on the lightweight compiler. Registry access is required; Nodepod's package cache is configured in memory and snapshot caching is disabled. This is a feasibility lab, not a security isolation boundary.
+
+```mermaid
+flowchart TD
+  A[Select reviewed fixture] --> B[Create common preview input]
+  B --> C[Boot Nodepod with SAB and service worker disabled]
+  C --> D[Run Node command]
+  D --> E[npm ci with install hooks disabled]
+  E --> F[npm run build]
+  F --> G[npm test]
+  G --> H[Read dist HTML and single local JS and CSS]
+  H --> I[Sandboxed artifact and readiness marker]
+  I -->|Ready| J[Pass preview only]
+  C -->|Error| K[Fail and tear down]
+  D -->|Error| K
+  E -->|Error| K
+  F -->|Error| K
+  G -->|Error| K
+  H -->|Unsupported output| K
+  I -->|Error or timeout| K
+  J --> L[Tear down runtime]
+```
+
+| Candidate | Pages without isolation | Preview model | Status |
+| --- | --- | --- | --- |
+| esbuild-wasm | Verified | Compiled HTML | Shipped, 5/9 fixture previews |
+| WebContainer | Blocked | Virtual HTTP dev server | Separate isolated localhost experiment |
+| Nodepod reduced | Boot and Node command observed | Single-entry static build artifact, no navigable HTTP preview | npm registry TLS failure; build/test/preview not verified |
+| Local Node | Independent of Pages headers | Real local process / HTTP server | All 8 locked npm fixtures passed locally; companion planned |
+
+**Browser evidence (31 Dec 2026):** Chromium served the actual built lab under the Pages repository prefix with secure context true, isolation false and shared memory false. Nodepod booted, a Node process completed, then `npm ci --ignore-scripts --no-audit --no-fund` failed with exit 1 on registry metadata for @babel/helper-string-parser. Requests to cdn.jsdelivr.net and registry.npmjs.org reported ERR_CERT_AUTHORITY_INVALID. No certificate bypass was used. No Vite build or npm test ran; no preview or compatibility result passed. The mocked adapter tests are lifecycle/error checks, not provider proof. The eight npm fixtures are available in the lab, but only the Vue 3 + Vite case was attempted against the real provider. Exact lockfile semantics, hooks enforcement, Node ABI compatibility, warm reuse, memory, failure recovery and physical devices remain open. Reduced mode cannot support synchronous child processes, threaded WASI modules or native addons; static artifact embedding supports only simple single-entry build output and rejects unsupported links/chunks. It is not an HMR or backend runtime. The iframe allows scripts but not same-origin, and a restrictive CSP blocks artifact network requests. Provider code still runs in the lab's origin; before any arbitrary-source support, require a separate origin and reviewed execution/network policy.
+
+**License:** pinned package ships MIT WITH Commons-Clause, not plain permissive MIT; publish the intact license notice with the experiment. Noncommercial feasibility only; review the actual use, terms and provider obligations before production or paid use. See [static hosting](https://r1ck404.github.io/Nodepod/docs/setup/static-host/), [compatibility](https://r1ck404.github.io/Nodepod/docs/concepts/compatibility/) and [source/license](https://github.com/R1ck404/Nodepod). Keep #57 open for deployed browser verification and #31–#34 for provider comparison and approval.
 
 ## Local companion boundary
 
