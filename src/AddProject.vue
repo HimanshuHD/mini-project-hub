@@ -1,6 +1,7 @@
 <script setup>
 import { ref, shallowRef, computed, watch } from "vue";
-import { X, FolderOpen, Archive } from "lucide-vue-next";
+import { X } from "lucide-vue-next";
+import SourceDrop from "./SourceDrop.vue";
 import {
   readSource,
   roots,
@@ -15,8 +16,6 @@ import { saveFolder } from "./checkout.js";
 const props = defineProps({ ids: Array });
 const checked = shallowRef(null);
 const dialog = ref(),
-  folderPicker = ref(),
-  zipPicker = ref(),
   busy = ref(false),
   error = ref(""),
   done = ref(""),
@@ -56,7 +55,9 @@ function populate() {
       : "package.json will be included in the project.";
   }
   if (config) Object.assign(fields, config);
-  for (const key of dirty) fields[key] = draft.value[key];
+  for (const key of dirty)
+    if (key !== "icon" || Object.hasOwn(selected, draft.value.icon))
+      fields[key] = draft.value[key];
   draft.value = fields;
 }
 function clearAttachment() {
@@ -220,15 +221,40 @@ function save(local) {
       <button class="primary" @click="dialog.close()">Done</button></template
     >
     <fieldset v-else :disabled="busy">
+      <SourceDrop
+        :busy="busy"
+        :summary="
+          files ? sourceName + ' · ' + Object.keys(files).length + ' files' : ''
+        "
+        @reading="busy = $event"
+        @select="load"
+        @error="
+          error = $event;
+          checked = null;
+        "
+      />
+      <p v-if="files" role="status">
+        {{ existing ? "Manifest runtime" : "Detected runtime" }} ·
+        <strong>{{ draft.runtime === "vite" ? "Vite" : "Static HTML" }}</strong>
+      </p>
       <p v-if="fromRunner" role="status">
         From Build and Run ·
         {{ busy ? "Checking source…" : "Review the details before saving." }}
       </p>
       <p v-else>
-        Import an external project with index.html. ZIP up to 50 MB. Use trusted
-        code only. The startup test runs the app in a sandbox and may contact
-        external services.
+        Use trusted code only. The startup test runs the app in a sandbox and
+        may contact external services.
       </p>
+      <label v-if="choices.length > 1"
+        >Project root<select
+          :value="prefix"
+          @change="selectRoot($event.target.value)"
+        >
+          <option v-for="root in choices" :key="root" :value="root">
+            {{ root || "Top level" }}
+          </option>
+        </select></label
+      >
       <div v-if="!existing" class="grid">
         <label class="full"
           >Project title<input
@@ -246,54 +272,8 @@ function save(local) {
           />
         </label>
       </div>
-      <footer>
-        <strong>Upload source</strong>
-        <button @click="folderPicker.click()"><FolderOpen />Folder</button
-        ><button @click="zipPicker.click()"><Archive />ZIP file</button>
-      </footer>
-      <input
-        hidden
-        ref="folderPicker"
-        type="file"
-        webkitdirectory
-        multiple
-        @change="
-          (e) => {
-            const list = Array.from(e.target.files);
-            if (list.length)
-              load(list, list[0].webkitRelativePath.split('/')[0]);
-            e.target.value = '';
-          }
-        "
-      />
-      <input
-        hidden
-        ref="zipPicker"
-        type="file"
-        accept=".zip"
-        @change="
-          (e) => {
-            const f = e.target.files[0];
-            if (f) load(f, f.name.replace(/\.zip$/i, ''));
-            e.target.value = '';
-          }
-        "
-      />
-      <label v-if="choices.length > 1"
-        >Project root<select
-          :value="prefix"
-          @change="selectRoot($event.target.value)"
-        >
-          <option v-for="root in choices" :key="root" :value="root">
-            {{ root || "Top level" }}
-          </option>
-        </select></label
-      >
-      <template v-if="!existing"
-        ><p v-if="files">
-          {{ sourceName }} · {{ Object.keys(files).length }} source files
-        </p>
-        <label v-if="!existing"
+      <template v-if="!existing">
+        <label class="configuration"
           >Optional package.json or app config (.json)<input
             type="file"
             accept=".json"
@@ -310,26 +290,15 @@ function save(local) {
           <label
             v-for="(label, key) in {
               category: 'Category',
-              folder: 'Destination folder',
-
+              folder: 'Destination folder name',
               version: 'Version',
               tags: 'Tags, comma separated',
               buildCommand: 'Build command',
               runCommand: 'Run command',
             }"
             :key="key"
-            v-show="!existing || key === 'folder'"
             >{{ label }}<input v-model="draft[key]" @input="dirty.add(key)"
           /></label>
-          <label v-if="!existing"
-            >Runtime<select
-              v-model="draft.runtime"
-              @change="dirty.add('runtime')"
-            >
-              <option value="static">Static HTML</option>
-              <option value="vite">Vite</option>
-            </select></label
-          >
           <label v-if="!existing && icons.length"
             >Project icon<select
               v-model="draft.icon"
@@ -343,7 +312,7 @@ function save(local) {
         <article v-if="files">
           <strong>{{ draft.title || "Untitled" }}</strong>
           <p>{{ draft.description }}</p>
-          {{ checked?.base || "" }}{{ draft.folder }}/ · {{ draft.runtime }}
+          {{ checked?.base || "" }}{{ draft.folder }}/
         </article>
         <p>
           Review all files before publishing. Listed source is public on Pages.
@@ -352,7 +321,7 @@ function save(local) {
       </template>
       <template v-else
         ><p>{{ warning }}</p>
-        <label>Destination folder<input v-model="draft.folder" /></label
+        <label>Destination folder name<input v-model="draft.folder" /></label
       ></template>
       <p v-if="checked" role="status">
         Startup passed.
@@ -403,6 +372,18 @@ fieldset {
 }
 .full {
   grid-column: 1/-1;
+}
+.configuration {
+  margin-top: 14px;
+}
+.configuration input::file-selector-button {
+  border: 1px solid #42444d;
+  border-radius: 6px;
+  background: #20252a;
+  color: inherit;
+  padding: 6px 10px;
+  margin-right: 10px;
+  cursor: pointer;
 }
 label {
   display: grid;
