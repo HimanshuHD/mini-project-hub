@@ -39,6 +39,8 @@ npm --prefix projects/build-and-run/experiments/nodepod run dev
 
 The lab is repository-only; not included in the standalone runner source archive. Open localhost:4179 after building. Build success here means the lab bundles, not that a fixture's npm commands passed.
 
+In the lab, select any fixture to inspect its source tree. Choose **Build & test automatically**, or type reviewed commands in the console: `npm ci`, `npm run build`, `npm test`, `npm run dev`, `pwd`, `ls -la`, and version checks. Manual commands reuse a temporary runtime; use **Stop command** to interrupt dev and **Reset workspace** to release dependencies and generated output. After a successful build, **Preview manual build** opens the static artifact; it does not imply that tests passed. Reduced mode cannot navigate a development server or provide HMR. Plain HTML is tree-only in this lab; use the lightweight engine for execution.
+
 ## Add to Mini Hub
 
 - **From a passing preview**, select **Add to Mini Hub**. The connected Hub receives the filtered source and title for review. Standalone exports have no connected Hub.

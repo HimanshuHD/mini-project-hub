@@ -266,6 +266,31 @@ flowchart TD
 
 **Console diagnostics follow-up (#57):** the lab separates streaming stdout/stderr from command history. A bounded terminal model interprets carriage returns, CRLF and common ANSI redraw sequences; a single live progress indicator shows real tool-emitted percentages or completed/total quantities, otherwise indeterminate activity. Raw output stays available per command (last 64 Ki characters per stream); the normal console and readable diagnostic panel suppress repetitive redraws. Debug details open on failure and report exact command, working directory, elapsed time, actual exit code, retained stdout/stderr, available exception and cause stacks, run/revision/check status, browser capability context and cleanup errors. Copy either a readable report or raw output. Adapter-generated exception stacks indicate where a nonzero exit was handled, not an unavailable worker-internal stack. Browser DevTools remains necessary for network/worker console diagnostics that the provider does not expose. The console is not a full terminal emulator and cannot infer an overall percentage from a spinner. Real Chromium registry failure showed one compact failure line per stream and captured exit 1 and provider stderr; a simulated provider verified 25/75% progress, unknown totals and mobile/desktop error reporting. The provider TLS blocker remains unchanged.
 
+**Interactive workspace follow-up (#57):** the selected fixture source ZIP is inventoried before boot, including plain HTML (source tree only). The automatic pipeline still uses the common coordinator, tests and static preview. Interactive mode creates its own disposable Nodepod session, keeps installed dependencies across reviewed commands, refreshes the VFS tree after each command, and limits enumeration to 1,000 entries (does not expand node_modules). Command prompt accepts `npm ci` (fixed no-install-hooks flags), manifest-declared `npm run build`, `npm run dev`, `npm test` / `npm run test`, `pwd`, `ls` / `ls -la` and version checks. No shell chaining, arbitrary Node evaluation, package additions, arbitrary uploads or host filesystem access. This allowlist is a safety boundary for the trusted-fixture experiment, not proof of a secure arbitrary-code sandbox. One active command per session; stop requests process cancellation and preserves the session only if it settles; teardown/reset, fixture replacement and switching to automatic mode release the runtime. Dev command capped at ten minutes. Each manual build may be previewed as a static artifact after the startup marker check; manual command success never creates a full admission result.
+
+```mermaid
+flowchart TD
+  A[Select fixture ZIP] --> B[Show source tree]
+  B --> C{Execution mode}
+  C -->|Automatic| D[Common build and test coordinator]
+  C -->|Manual| E[Validate command against reviewed allowlist]
+  E --> F[Boot or reuse disposable Nodepod session]
+  F --> G[Spawn command and stream console]
+  G --> H{Dev command?}
+  H -->|Yes| I[Process logs and stop control; no live HTTP preview]
+  H -->|No| J[Wait for command exit]
+  I --> J
+  J --> K[Refresh VFS tree and diagnostics]
+  K --> E
+  K --> L{Successful manual build?}
+  L -->|Yes| M[Explicit built artifact preview and readiness probe]
+  F -->|Reset or switch fixture| N[Tear down runtime]
+```
+
+Real Chromium manual probe (31 Dec 2026): `node --version` returned v22.12.0 with exit 0; then `npm run dev` invoked the reviewed Vite script and exited 127 because dependencies had not been installed. The separate automatic probe still reached the registry and failed with the existing TLS error. Simulated desktop/mobile provider runs verified shared session, install/dev/stop/build, generated folders, history, explicit marker-checked manual artifact preview and fixture replacement. Real npm install/build/dev server readiness remain unverified.
+
+GitHub Pages reduced mode can execute a dev command when dependencies and toolchain permit, but a running virtual port does not produce a navigable preview URL; no live HMR or arbitrary server proxy. The UI does not assert server readiness merely because a process spawned. Full development preview remains part of the isolation-capable or local runtime evaluation.
+
 **License:** pinned package ships MIT WITH Commons-Clause, not plain permissive MIT; publish the intact license notice with the experiment. Noncommercial feasibility only; review the actual use, terms and provider obligations before production or paid use. See [static hosting](https://r1ck404.github.io/Nodepod/docs/setup/static-host/), [compatibility](https://r1ck404.github.io/Nodepod/docs/concepts/compatibility/) and [source/license](https://github.com/R1ck404/Nodepod). Keep #57 open for deployed browser verification and #31–#34 for provider comparison and approval.
 
 ## Local companion boundary
