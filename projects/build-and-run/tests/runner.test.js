@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { zipSync, strToU8 } from "fflate";
-import { unpack, slugFor } from "../src/runner/files.js";
-import { bundle } from "../src/runner/bundle.js";
+import { unpack, slugFor } from "../src/utils/files.js";
+import { bundle } from "../src/services/bundle.js";
 import { build } from "esbuild-wasm";
 const zip = (entries) =>
   zipSync(Object.fromEntries(entries.map((k) => [k, strToU8(k)])));
@@ -58,7 +58,7 @@ test("bundle Vue, Pinia, TS, scoped styles and nested imports with WebAssembly",
   assert.match(result.js, /runner-test/);
   assert.match(result.js, /data-v-/);
 });
-import { declaresTests, probe } from "../src/runner/checks.js";
+import { declaresTests, probe } from "../src/services/checks.js";
 import vm from "node:vm";
 test("plain HTML needs no npm command, npm projects stage when tests exist", () => {
   assert.equal(declaresTests({}), false);
@@ -92,8 +92,8 @@ test("startup probe reports rendered content, blank output, errors and rejection
   ]);
 });
 
-import { split } from "../src/runner/layout.js";
-import { buildAndTest } from "../src/runner/buildService.js";
+import { split } from "../src/utils/layout.js";
+import { buildAndTest } from "../src/services/buildService.js";
 test("pane bounds, narrow layout and proportional resizing", () => {
   assert.equal(split(673, 0.4), null);
   assert.equal(split(674, 0.4).left, 300);
@@ -135,7 +135,7 @@ test("reports real stages and never reports success after a failed startup", asy
   assert.equal(steps.at(-1), "Startup passed");
 });
 
-import { instrument } from "../src/runner/preview.js";
+import { instrument } from "../src/integration/preview.js";
 test("preview forwards output without modifying the downloadable build", () => {
   const html = "<html><head></head><body>Ready</body></html>";
   const output = instrument(html);
@@ -153,4 +153,27 @@ test("preview forwards output without modifying the downloadable build", () => {
   context.console.log("App ready", 42);
   assert.equal(messages[0].message, "App ready 42");
   assert.equal(html.includes("runner:console"), false);
+});
+
+import { createPinia, storeToRefs } from "pinia";
+import { useWorkspaceStore } from "../src/stores/workspace.js";
+
+test("workspace store is scoped to each standalone app and preserves binary source", () => {
+  const first = useWorkspaceStore(createPinia());
+  const second = useWorkspaceStore(createPinia());
+  const state = storeToRefs(first);
+  const source = new Blob(["project source"]);
+  state.entry.value = { id: "demo", source };
+  state.name.value = "Demo";
+  state.busy.value = true;
+  assert.equal(first.working, true);
+  assert.equal(first.entry.source, source);
+  assert.equal(second.entry, null);
+  assert.equal(second.name, "");
+  assert.equal(second.working, false);
+  first.busy = false;
+  first.loading = true;
+  assert.equal(first.working, true);
+  first.loading = false;
+  assert.equal(first.working, false);
 });

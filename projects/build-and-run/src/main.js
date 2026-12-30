@@ -1,4 +1,6 @@
 import { createApp } from "vue";
-import Runner from "./runner/Runner.vue";
-import "./style.css";
-createApp(Runner).mount("#app");
+import { createPinia } from "pinia";
+import App from "./App.vue";
+import "./assets/styles/main.css";
+
+createApp(App).use(createPinia()).mount("#app");

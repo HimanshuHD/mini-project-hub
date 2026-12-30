@@ -19,10 +19,20 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run check:projects
-      - run: npm run build:pages
+          cache-dependency-path: |
+            package-lock.json
+            projects/build-and-run/package-lock.json
+      - name: Install Hub dependencies
+        run: npm ci
+      - name: Test Hub
+        run: npm test
+      # Transitional checks for legacy consumers until #49 on-demand launch migration.
+      - name: Check existing consumer projects
+        run: npm run check:projects -- --skip-required-runner
+      - name: Build Hub and independent Required runner, then assemble Pages
+        run: npm run build:pages
+      - name: Verify Required runner Pages artifacts
+        run: node tests/pages-runner.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

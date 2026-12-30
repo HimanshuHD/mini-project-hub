@@ -14,7 +14,12 @@
     "format": "prettier --write src server tests projects *.js index.html",
     "admit": "node scripts/admit.js",
     "check:projects": "node scripts/admit.js --check-listed",
-    "build:pages": "node scripts/pages.js"
+    "build:pages": "node scripts/pages.js",
+    "build-and-run:install": "npm --prefix projects/build-and-run ci",
+    "build-and-run:dev": "npm --prefix projects/build-and-run run dev --",
+    "build-and-run:test": "npm --prefix projects/build-and-run run test --",
+    "build-and-run:build": "npm --prefix projects/build-and-run run build --",
+    "build-and-run:preview": "npm --prefix projects/build-and-run run preview --"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",

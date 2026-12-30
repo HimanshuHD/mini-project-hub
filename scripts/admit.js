@@ -17,10 +17,13 @@ import { buildProject } from "./gallery.js";
 const strict = (message) => {
   throw Error(message);
 };
-const [slug] = process.argv.slice(2);
+const [slug, ...options] = process.argv.slice(2);
 const check = slug === "--check-listed";
 if (!check && !/^[a-z][a-z0-9-]{0,62}$/.test(slug || ""))
   throw Error("Use npm run admit -- <folder-name>");
+const skipRunner =
+  check && options.length === 1 && options[0] === "--skip-required-runner";
+if (options.length && !skipRunner) throw Error("Unknown admission options");
 const source = resolve(check ? "projects" : ".hub-pending");
 const candidates = await discover(source, {
   published: check,
@@ -36,6 +39,7 @@ async function materialize(dir, files) {
   }
 }
 for (const { meta, zip } of candidates) {
+  if (skipRunner && meta.id === "build-and-run") continue;
   const files = unzipSync(zip);
   if (!strFromU8(files["index.html"]).trim())
     throw Error(meta.id + ": empty index.html");

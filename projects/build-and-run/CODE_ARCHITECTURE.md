@@ -14,16 +14,19 @@ The runner is a standalone Vue project. All relative links below work from an ex
 
 | Module | Responsibility | Contract to preserve |
 | --- | --- | --- |
-| [main.js](src/main.js) and [style.css](src/style.css) | Mount the workspace and define pane styles | No Hub installation or router dependency |
-| [Runner.vue](src/runner/Runner.vue) | Selection, run state, live log, exports, retries and message port | Only explicit user action can transfer a freshly verified project |
-| [layout.js](src/runner/layout.js) | Split dimensions and narrow layout | Minimums of 300 and 360 px plus a 14 px divider |
-| [files.js](src/runner/files.js) | Filter, unpack and repackage files | Accept a single entry root and reject unsafe paths |
-| [buildService.js](src/runner/buildService.js) | Share build and startup checks | Keep the optional progress callback so the Hub form can call it independently |
-| [compiler.js](src/runner/compiler.js) | Prepare index.html, inline resources and initialize WebAssembly | Load compiler resources on demand |
-| [bundle.js](src/runner/bundle.js) | Resolve virtual paths, transform Vue components and bundle modules | Report the failing import or file |
-| [checks.js](src/runner/checks.js) | Inspect the test declaration and check sandbox startup | Pending npm tests remain separate from a browser pass |
-| [preview.js](src/runner/preview.js) | Instrument the running copy for console output | Keep the exported build free of injected logging |
-| [db.js](src/runner/db.js) | Store browser copies in IndexedDB | Retain existing data and never trust an old pass for new admission |
+| [main.js](src/main.js), [App.vue](src/App.vue) and [stylesheet](src/assets/styles/main.css) | Mount the independent Vue app, register Pinia and provide global styles | No Hub installation or router dependency |
+| [RunnerView.vue](src/views/RunnerView.vue) | Coordinate selection, execution, logging, saved copies, preview and exports | Explicit user action gates fresh verification and transfer |
+| [WorkspaceToolbar.vue](src/components/WorkspaceToolbar.vue), [ConsolePane.vue](src/components/ConsolePane.vue), [PreviewPane.vue](src/components/PreviewPane.vue), [WorkspaceFooter.vue](src/components/WorkspaceFooter.vue) | Focused UI components | Preserve current controls, frame sandbox and layout |
+| [workspace.js](src/stores/workspace.js) | Pinia workspace state and computed working flag | Per-app state; Blob and source objects stay shallow |
+| [useSplitPane.js](src/composables/useSplitPane.js), [useHubBridge.js](src/composables/useHubBridge.js) | Resize lifecycle and parent/preview communication | Remove listeners and observers on unmount; never give consumer frame the host port |
+| [layout.js](src/utils/layout.js) | Split dimensions and narrow layout | Minimums of 300 and 360 px plus a 14 px divider |
+| [files.js](src/utils/files.js) | Filter, unpack and repackage files | Accept a single entry root and reject unsafe paths |
+| [buildService.js](src/services/buildService.js) | Share build and startup checks | Keep the optional progress callback so the Hub form can call it independently |
+| [compiler.js](src/services/compiler.js) | Prepare index.html, inline resources and initialize WebAssembly | Load compiler resources on demand |
+| [bundle.js](src/services/bundle.js) | Resolve virtual paths, transform Vue components and bundle modules | Report the failing import or file |
+| [checks.js](src/services/checks.js) | Inspect the test declaration and check sandbox startup | Pending npm tests remain separate from a browser pass |
+| [preview.js](src/integration/preview.js) | Instrument the running copy for console output | Keep the exported build free of injected logging |
+| [db.js](src/services/db.js) | Store browser copies in IndexedDB | Retain existing data and never trust an old pass for new admission |
 | [project.json](project.json) | Stable ID, display fields, tags, ordering and export allowlist | Include every required source, test and document |
 
 ## Current call flow
@@ -58,16 +61,16 @@ The current API is `buildAndTest(files, compile, probe, report)`. Tests can inje
 
 - Hub `src/App.vue` hosts the runner at `?preview=build-and-run` and owns the message channel. Preserve the active frame, port and origin checks. The previewed user app must never receive the Hub port.
 - Hub `src/AddProject.vue`, `src/SourceDrop.vue` and `src/importProject.js` own upload, runtime detection, metadata review and verification. The runner must not import these modules.
-- Hub `src/checkout.js` writes the reviewed file set or provides a folder ZIP. Hub `scripts/admit.js` handles trusted local admission. Hub `server/catalog.js` discovers manifests and `scripts/pages.js` generates the published gallery.
+- Hub `src/checkout.js` writes the reviewed file set or provides a folder ZIP. Hub `scripts/admit.js` handles trusted local admission. Hub `server/catalog.js` discovers manifests and `scripts/pages.js` generates the published gallery. For the Required runner, `scripts/required-runner.js` extracts the allowlisted ZIP outside the repository, runs the package install, tests and production build, copies only its dist into the Pages output and cleans up the temporary source in all cases. Other consumers retain the legacy build path until #49–#51.
 - Keep the standalone runner's package and lockfile independent. Test both the Hub build context and the extracted package because dependency resolution can differ.
 
 ## Technology choices
 
 | Concern | In use | Recommendation and reason |
 | --- | --- | --- |
-| UI | Vue 3, Composition API, JavaScript, CSS and Lucide | Keep Vue and CSS. Extract panels before introducing new UI dependencies |
+| UI | Vue 3, Composition API, JavaScript, CSS and Lucide | Keep the App.vue entry, view and focused components; no additional UI framework |
 | Type contracts | JavaScript modules | Start with JSDoc unions for events and results. Consider incremental TypeScript for engine boundaries after the interface stabilizes |
-| State | Vue refs and computed values | One coordinator per active workspace. Pinia is currently provided to uploaded apps. Add a workspace store only if multiple views need shared state |
+| State | Pinia 3.0.4 workspace store with Vue refs and computed values | Per-app state; DOM refs remain in views/composables. Uploaded apps still receive a separately bundled Pinia implementation |
 | App build | Vite and the Vue plugin | Keep relative base paths and standalone lockfile builds |
 | Source transforms | esbuild-wasm and Vue compiler SFC | Keep the existing lightweight engine and isolate expensive transforms when profiling shows UI stalls |
 | Archives and assets | fflate and mrmime | Retain path and size checks across ZIP and folder paths |
@@ -81,17 +84,17 @@ See [package.json](package.json) and [package-lock.json](package-lock.json) for 
 
 ## Proposed folder structure
 
-Move one responsibility at a time. The following paths are proposed under the standalone project root. Keep the current entry point and compatibility exports until the Hub and source ZIP tests pass.
+The standalone Vue application now contains App.vue, views, components, stores, composables, services, utils, integration and assets/styles. Existing shared services have moved with their Hub callers. The following engine boundaries remain proposed for future implementation. Keep the current service contract stable during migration.
 
 | Proposed path | Contents and ownership |
 | --- | --- |
-| src/workspace/ | WorkspacePage.vue, ProjectToolbar.vue, ConsolePane.vue, PreviewPane.vue and SplitHandle.vue |
-| src/composables/ | useRunSession.js, useSplitPane.js and useSavedProjects.js for Vue bindings |
+| src/views/ and src/components/ | RunnerView.vue, WorkspaceToolbar.vue, ConsolePane.vue, PreviewPane.vue and WorkspaceFooter.vue (implemented) |
+| src/stores/ and src/composables/ | Pinia workspace store, useSplitPane.js and useHubBridge.js (implemented); extract session and saved-project composables as execution features grow |
 | src/core/ | analyzeProject.js, planRun.js, coordinator.js, events.js, verification.js and run lifecycle with no Vue imports |
 | src/engines/browser/ | Current HTML compiler, virtual file resolver and SFC bundler |
 | src/engines/webcontainer/ | Optional capability probe, mount, install, process and teardown adapter |
 | src/engines/local/ | Optional client for the paired companion. Keep privileged service code outside the browser bundle |
-| src/io/ | Archive policy, file normalization, storage, migration and export |
+| src/utils/ and src/services/ | Archive utilities, compiler, build checks and IndexedDB (implemented); future IO migration only where needed |
 | src/integration/ | Versioned Hub launch/source and add-project message channel, preview console bridge with separate schemas |
 | tests/unit/ | Pure analyzer, state, resolver and policy tests |
 | tests/contracts/ | Common engine expectations, failure events and disposal |
@@ -119,7 +122,7 @@ flowchart TD
 
 1. Characterize existing behavior in [runner tests](tests/runner.test.js). Retain the public build service entry point for Hub imports.
 2. Extract a coordinator and normalized results. Wrap the current compiler first. Keep its output identical for existing fixtures.
-3. Move pane and storage bindings into focused components and composables. Preserve the IndexedDB name, stable project ID and message protocol.
+3. The workspace now uses focused components, Pinia and layout/host composables. Preserve the IndexedDB name, stable project ID and message protocol as further logic moves into the coordinator.
 4. Introduce capability detection with a disabled-by-default experimental adapter. Load optional dependencies only after selection.
 5. Update the source allowlist, tests, README and change log in the same change as any file move. Remove compatibility paths only after checking all callers.
 

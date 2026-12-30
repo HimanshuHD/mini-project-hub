@@ -37,6 +37,24 @@ For projects with npm tests, review the staged code in `.hub-pending/<slug>/` an
 
 Browser copies use IndexedDB on the current origin. Clearing site data removes them. **Source ZIP** exports filtered project files. **Build ZIP** exports the compiled preview as index.html. In the Hub header, **App source** and **App build** download the runner itself.
 
+## Application structure
+
+The runner is a complete Vue/Vite app with its own App.vue, entrypoint, views, components, Pinia store, composables, services, utilities, styles and integration modules. The Hub embeds the independently built runner; the shared build and archive services remain usable by the Hub Add Project form without importing the runner UI.
+
+## Run from the Hub checkout
+
+The root package.json delegates to the runner's independent package:
+
+```sh
+npm run build-and-run:install
+npm run build-and-run:dev
+npm run build-and-run:test
+npm run build-and-run:build
+npm run build-and-run:preview
+```
+
+The commands are optional developer conveniences. Install the runner before running its dev, test or build commands. Pages still uses a clean source archive and the runner's own npm commands, so a prebuilt local dist is never required.
+
 ## Run the standalone source
 
 Use Node 22.13+ on the 22.x line or Node 24+. From the extracted source root or this directory run
@@ -47,4 +65,4 @@ npm test
 npm run dev
 ```
 
-For a production check, run `npm run build` followed by `npm run preview`. Serve the compiled dist folder over HTTP. The runner's own dependencies are installed here once. Uploaded projects use the browser compiler separately.
+For a production check, run `npm run build` followed by `npm run preview`. The Hub Pages build also extracts this same source archive into a clean temporary directory, installs its lockfile with npm ci, runs npm test and npm run build, then places the independent dist output under the Hub’s projects/build-and-run/ URL. The source and built downloads contain no node_modules. The Hub’s dependencies are not available to the standalone package. Serve the compiled dist folder over HTTP. The runner's own dependencies are installed here once. Uploaded projects use the browser compiler separately.

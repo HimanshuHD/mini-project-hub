@@ -4,7 +4,7 @@
 
 ## Approved direction
 
-Decision agreed 30 Dec 2026 under [#4](https://github.com/HimanshuHD/mini-project-hub/issues/4) and [#22](https://github.com/HimanshuHD/mini-project-hub/issues/22). This is a target architecture. The shipped gallery still builds listed consumer projects during Pages generation. The migration is tracked in #49–#51 after the execution foundation.
+Decision agreed 30 Dec 2026 under [#4](https://github.com/HimanshuHD/mini-project-hub/issues/4) and [#22](https://github.com/HimanshuHD/mini-project-hub/issues/22). This is a target architecture. The Required runner now builds independently from its downloadable source and own lockfile; listed consumer projects still use the legacy publication path during the transition. The remaining migration is tracked in #49–#51 after the execution foundation.
 
 Keep one repository with independently runnable frontend applications. The Hub is the catalog and host. Build and Run is the Required mini project and reusable execution platform, developed and deployed independently using its own Vue/Vite scripts and lockfile. Compose the runner through the existing iframe; use a versioned host integration protocol. Each consumer retains its own source, metadata, dependencies, tests and independent export.
 
