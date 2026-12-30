@@ -238,3 +238,75 @@ test("Hub suggestions reuse the runner analysis without changing publishing runt
   assert.equal(fields.runtime, "vite");
   assert.equal(fields.buildCommand, "npm run build");
 });
+
+test("both callers share the mock adapter contract, with admission intent and equivalent staging", async () => {
+  const { buildAndTest } =
+    await import("../projects/build-and-run/src/services/buildService.js");
+  const { engineReporter } =
+    await import("../projects/build-and-run/src/services/runtimeContract.js");
+  const source = {
+    "index.html": strToU8("<h1>Hello</h1>"),
+    "package.json": strToU8('{"scripts":{"test":"node --test"}}'),
+  };
+  const { fields } = suggestions(source, "demo");
+  const output = prepare(source, fields);
+  const plans = [],
+    events = [],
+    disposed = [];
+  const adapter = {
+    id: "mock",
+    prepare(ctx) {
+      plans.push(ctx.plan);
+      return engineReporter(ctx);
+    },
+    start(ctx, report) {
+      report.check("build", "passed");
+      report.check("startup", "passed");
+      report.check("npm-test", "deferred");
+      return {
+        kind: "html",
+        html: "<h1>Hello</h1>",
+        dispose() {
+          disposed.push("preview");
+        },
+      };
+    },
+    stop() {},
+    dispose() {
+      disposed.push("adapter");
+    },
+  };
+  const options = { adapter, onEvent: (e) => events.push(e) };
+  // Admission verifies exactly the manifest allowlist, not generated metadata.
+  const selected = Object.fromEntries(
+    JSON.parse(new TextDecoder().decode(output["project.json"])).files.map(
+      (path) => [path, output[path]],
+    ),
+  );
+  const standalone = await buildAndTest(
+    selected,
+    undefined,
+    undefined,
+    undefined,
+    options,
+  );
+  const admission = await verifyImport(
+    output,
+    fields,
+    undefined,
+    undefined,
+    [],
+    options,
+  );
+  assert.equal(standalone.html, "<h1>Hello</h1>");
+  assert.equal(standalone.staged, true);
+  assert.equal(admission.staged, true);
+  assert.equal(admission.base, ".hub-pending/");
+  assert.deepEqual(
+    plans.map((p) => p.operation),
+    ["preview", "admission"],
+  );
+  assert.equal(plans[0].revision, plans[1].revision);
+  assert.equal(events.filter((e) => e.kind === "terminal").length, 2);
+  assert.deepEqual(disposed, ["preview", "adapter", "preview", "adapter"]);
+});

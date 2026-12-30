@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Introduce a provider-independent execution contract, source revision, ordered events, required checks and disposable browser engine; preserve the existing preview and staging workflow.
+
 - Inventory source roots, dependencies, scripts, lockfiles and runtime capability evidence before preview; retain existing compiler and test gate.
 
 - Separate the app root, view, console, preview, toolbar and footer. Manage workspace state in Pinia and isolate split-pane and Hub bridge composables. Keep standalone and Hub verification behavior equivalent.

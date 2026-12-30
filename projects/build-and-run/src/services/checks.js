@@ -32,8 +32,12 @@ export function probe(token) {
     }, 1200),
   );
 }
-export function smokeTest(html) {
+export function smokeTest(html, signal) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
     const frame = document.createElement("iframe");
     const token = crypto.randomUUID();
     frame.sandbox = "allow-scripts";
@@ -41,7 +45,14 @@ export function smokeTest(html) {
     frame.style.cssText =
       "position:fixed;left:-200vw;top:0;width:960px;height:600px;pointer-events:none";
     const timeout = setTimeout(() => finish("Startup timed out."), 12000);
+    let finished = false;
+    function abort() {
+      finish("Run cancelled.");
+    }
     function finish(error) {
+      if (finished) return;
+      finished = true;
+      signal?.removeEventListener("abort", abort);
       clearTimeout(timeout);
       window.removeEventListener("message", receive);
       frame.remove();
@@ -63,6 +74,7 @@ export function smokeTest(html) {
         JSON.stringify(token) +
         ")</script>",
     );
+    signal?.addEventListener("abort", abort, { once: true });
     document.body.append(frame);
   });
 }

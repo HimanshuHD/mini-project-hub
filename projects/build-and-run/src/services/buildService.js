@@ -1,33 +1,47 @@
-import { analyzeProject } from "./projectAnalyzer.js";
-import { declaresTests, smokeTest } from "./checks.js";
+import { createRunInput, createExecutionRun } from "./runtimeContract.js";
+import { createBrowserEngine } from "./browserEngine.js";
 
-// The Hub form and the standalone workspace share the same verification path.
+// Compatibility facade for the Hub and standalone app. Both use the same run
+// lifecycle; the UI still owns its existing sandbox, saved HTML and admission gate.
 export async function buildAndTest(
   files,
   compile,
-  probe = smokeTest,
+  probe,
   report = () => {},
+  options = {},
 ) {
-  const analysis = analyzeProject(files);
-  report(
-    "Inspect project",
-    "Preview candidate: " +
-      analysis.previewCandidate +
-      "; capabilities: " +
-      (analysis.requiredCapabilities.join(", ") || "none detected") +
-      (analysis.ambiguities.length ? "; review required" : ""),
+  const input = await createRunInput(files, options);
+  const run = createExecutionRun(
+    input,
+    options.adapter ?? createBrowserEngine(compile, probe),
+    (event) => {
+      if (event.kind === "progress") report(event.title, event.message);
+      options.onEvent?.(event);
+    },
   );
-  const staged = declaresTests(files);
-  if (staged)
-    report(
-      "npm test deferred",
-      "Run the declared tests locally before admission",
-    );
-  report("Prepare build", "Loading the browser build tools");
-  const build = compile ?? (await import("./compiler.js")).compile;
-  const html = await build(files, report);
-  report("Test startup", "Checking rendered content and errors in the sandbox");
-  await probe(html);
-  report("Startup passed", "The app rendered without startup errors");
-  return { html, staged, analysis };
+  let failed = false;
+  try {
+    const result = await run.start();
+    if (result.state !== "passed" && result.state !== "staged")
+      throw Error(result.error || "Execution failed");
+    if (
+      result.preview.kind !== "html" ||
+      typeof result.preview.html !== "string"
+    )
+      throw Error("Expected HTML preview");
+    return {
+      html: result.preview.html,
+      staged: result.state === "staged",
+      analysis: input.analysis,
+    };
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    try {
+      await run.dispose();
+    } catch (error) {
+      if (!failed) throw error;
+    }
+  }
 }

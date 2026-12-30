@@ -143,6 +143,7 @@ export async function verifyImport(
   compile,
   smokeTest,
   ids = [],
+  execution = {},
 ) {
   const output = prepare(source, fields, ids);
   const meta = decode(output["project.json"]);
@@ -151,7 +152,10 @@ export async function verifyImport(
     throw Error("Include package.json in the manifest before importing.");
 
   const listed = Object.fromEntries(meta.files.map((k) => [k, output[k]]));
-  const { staged } = await buildAndTest(listed, compile, smokeTest);
+  const { staged } = await buildAndTest(listed, compile, smokeTest, undefined, {
+    ...execution,
+    operation: "admission",
+  });
   return {
     output,
     folder: fields.folder,
