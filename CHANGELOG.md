@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reuse the standalone source capability analyzer for Hub metadata suggestions without changing publishing runtime or admission checks.
+
 - Organize Build and Run as a standalone Vue micro-frontend with focused components and state, and expose its own npm commands through the Hub package.
 
 - Build and test the Required Build and Run application independently from its own exported source and lockfile during Pages generation. Preserve existing routes and consumer builds during the on-demand transition.

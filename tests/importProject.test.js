@@ -218,3 +218,23 @@ test("module detection drives output despite config and form overrides", async (
     );
   }
 });
+
+test("Hub suggestions reuse the runner analysis without changing publishing runtime", async () => {
+  const { analyzeProject } =
+    await import("../projects/build-and-run/src/services/projectAnalyzer.js");
+  const files = {
+    "index.html": strToU8('<script type="module"></script>'),
+    "package.json": strToU8(
+      JSON.stringify({
+        name: "example",
+        dependencies: { react: "19" },
+        scripts: { build: "vite build" },
+      }),
+    ),
+  };
+  const { analysis, fields } = suggestions(files, "fallback");
+  assert.deepEqual(analysis, analyzeProject(files));
+  assert.equal(analysis.previewCandidate, "npm-or-host-review");
+  assert.equal(fields.runtime, "vite");
+  assert.equal(fields.buildCommand, "npm run build");
+});

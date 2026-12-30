@@ -70,6 +70,19 @@ Eligibility permits a user-initiated handoff. It never grants write or publicati
 5. Wait for server readiness and application startup separately. A listening port alone cannot demonstrate a working UI. Stream stdout and stderr with bounded retention. Preserve the first actionable error.
 6. Stop processes, close ports and message channels, release preview URLs and remove temporary files on cancellation or replacement. Keep deliberate user saves separate from disposable workspaces.
 
+## Implemented foundation: source analysis (#29)
+
+`analyzeProject(files)` accepts the same filtered byte map from a reviewed source ZIP or an upload. It returns a sorted root inventory and selected outer root (or null), HTML entries and package entry declarations, dependency sections, script text, lockfiles, package-manager evidence, publishing runtime declaration/inference, observed capability signals, evidence paths and unresolved ambiguities. Input order does not alter the report. The launch policy remains `not-selected`.
+
+| Candidate | Meaning |
+| --- | --- |
+| lightweight-browser | No additional runtime requirement detected; the existing compiler still has to pass |
+| npm-or-host-review | Extra dependencies, transforms, Node APIs, nonstandard scripts or no HTML entry require review |
+| host-review | Native or host-specific signals are present; review the actual requested operation |
+| review | Multiple roots, workspace, malformed metadata or conflicting manager declarations need clarification |
+
+The scanner inventories all selected files, including optional server code and tests. Literal import matching and a small native-dependency list are heuristic; dynamically computed imports, aliases, custom configuration, registry/transitive/native dependencies and script behavior cannot be proven by this report. A preview candidate is advisory, not an execution or admission authorization. A static publishing manifest can coexist with a Node server (Nearby). The existing Hub root chooser and runner HTML-entry requirement remain unchanged; a package-only project can be analyzed but cannot yet be launched. Existing build and startup checks still run unchanged, and declared tests remain pending local admission. #30 will consume this report in a reviewed operation-specific runtime contract.
+
 ## Browser runtime feasibility
 
 WebContainers are a candidate for compatible Node workloads. Verify the following on the actual deployment before committing to a provider.
@@ -86,6 +99,19 @@ WebContainers are a candidate for compatible Node workloads. Verify the followin
 | Decision | Document supported cases, disqualifying failures, chosen fallback, owner and rollback route |
 
 **Decision rule.** Proceed only when a supported hosting configuration can run a locked fixture, surface a failed test, recover after cancellation and preserve the existing Hub workflow under acceptable terms. Otherwise defer the browser npm engine. Keep the existing compiler available either way.
+
+### Observed hosting baseline (#32, 30 Dec 2026)
+
+Measured the current public Pages deployment after PR #53, using Linux headless Chromium 158.0.8127.0 with normal desktop viewport and Pixel 7 device emulation (not a physical Android device). All three Pages navigation responses were HTTP 200 and lacked COOP and COEP headers. The worker test was a blob Worker echo; the message-channel test was a local MessageChannel echo, not a provider or preview bridge certification.
+
+| Host/context | Secure context | Cross-origin isolated | SharedArrayBuffer | Worker / channel |
+| --- | --- | --- | --- | --- |
+| Pages Hub, desktop and mobile emulation | Yes | No | Undefined | Pass / pass |
+| Pages direct runner, desktop and mobile emulation | Yes | No | Undefined | Pass / pass |
+| Pages embedded runner, desktop and mobile emulation | Yes | No | Undefined | Pass / pass |
+| Controlled loopback top-level document, desktop, COOP same-origin + COEP require-corp | Yes | Yes | Function | Pass / pass |
+
+The Pages Hub fetched projects.json and nearby.zip (HTTP 200, 63,511 bytes) in both viewport modes. Direct and embedded runner URLs resolved below the repository prefix. The existing lightweight compiler remains viable; the current Pages contexts do not expose shared memory, so do not assume an isolation-dependent npm runtime can boot. Controlled header configuration only demonstrates browser primitives; no actual provider boot, isolated app integration, cross-origin embedded runtime, blocked registry, physical mobile, Firefox or Safari verification was performed. #31–#33 remain open for provider, browser/hosting and licensing decisions. No hosting/header changes or consumer launch-policy changes are part of this slice.
 
 ## Local companion boundary
 

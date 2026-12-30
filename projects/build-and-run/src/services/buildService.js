@@ -1,3 +1,4 @@
+import { analyzeProject } from "./projectAnalyzer.js";
 import { declaresTests, smokeTest } from "./checks.js";
 
 // The Hub form and the standalone workspace share the same verification path.
@@ -7,7 +8,15 @@ export async function buildAndTest(
   probe = smokeTest,
   report = () => {},
 ) {
-  report("Inspect project", "Reading package settings and entry files");
+  const analysis = analyzeProject(files);
+  report(
+    "Inspect project",
+    "Preview candidate: " +
+      analysis.previewCandidate +
+      "; capabilities: " +
+      (analysis.requiredCapabilities.join(", ") || "none detected") +
+      (analysis.ambiguities.length ? "; review required" : ""),
+  );
   const staged = declaresTests(files);
   if (staged)
     report(
@@ -20,5 +29,5 @@ export async function buildAndTest(
   report("Test startup", "Checking rendered content and errors in the sandbox");
   await probe(html);
   report("Startup passed", "The app rendered without startup errors");
-  return { html, staged };
+  return { html, staged, analysis };
 }
