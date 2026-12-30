@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preview and create native GitHub issue hierarchies from an existing roadmap, one child or a saved plan.
+
 - Open Build and Run on a dedicated page while keeping the Hub add form separate.
 - Start Add Project with a full-width drop zone. Suggest metadata from uploaded HTML and package details and detect the runtime automatically.
 - Show metadata before upload in the Hub dialog, preserve manual edits and support optional JSON app configuration.
