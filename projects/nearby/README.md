@@ -4,7 +4,10 @@
 
 ## Architecture and roadmap
 
-Read [ARCHITECTURE.md](./ARCHITECTURE.md) for the proposed Vue 3, Vite and TypeScript migration, ownership of transfer state, packaging and verification criteria. [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) tracks all three phases.
+- [App architecture](./ARCHITECTURE.md) covers application flow, feature complexity, five proposed screens and the issue hierarchy.
+- [Code architecture](./CODE_ARCHITECTURE.md) covers the current implementation, recommended stack, folder structure, transfer lifecycle and build flow.
+
+[Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) tracks all three phases.
 
 1. **Architecture migration** — preserve existing sharing and export workflows while separating the transfer engine from the UI.
 2. **UX redesign** — introduce five views, responsive layouts and QR invitations.

@@ -1,4 +1,4 @@
-# Nearby architecture
+# Nearby app architecture
 
 **Status** — Proposed migration. The implementation baseline is 1.2.1. [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) owns the roadmap. [README](./README.md) covers running the current app.
 
@@ -18,30 +18,76 @@ Keep other Hub projects free to choose their own stack. Nearby remains independe
 
 The current cap is 50 files and 256 MiB per batch with one transfer per tab. Receivers buffer files in memory. Retry starts over. A receipt means the receiver assembled the expected sizes. Saving is a separate user action. The existing automated tests simulate delivery. Real-device results must be recorded separately.
 
-## Proposed component boundaries
+## Application flow
 
-| Location | Owns | Constraint |
-| --- | --- | --- |
-| src/main.ts, router/, layouts/ | App initialization, navigation, shared shell | Create the transfer coordinator once per tab. Use hash routes for static hosting only after handling existing invitation fragments. |
-| src/modules/ | Dashboard, devices, pairing, transfers, history, settings | Feature views own presentation, forms and local validation. Devices and pairing are reusable panels. |
-| src/shared/ and src/styles/ | Controls, composables, types, utilities, SCSS tokens, themes, Lucide Vue icons | Keep business logic out of shared controls. Provide text labels for status and accessible names for icons. |
-| src/stores/ | Pinia device, connection, transfer and settings snapshots | Store serializable view state and actions. Keep live resources and secrets out of persisted state. |
-| src/services/ | Framework-independent TypeScript signaling, discovery, WebRTC, transfer and storage adapters | Inject transports, clock and storage. Avoid Vue, Pinia and Hub imports. |
-| server/ | Optional Node HTTP room service and host-only observations | Keep network access separate from browser code. Retain current startup commands or provide compatibility wrappers. |
-| scripts/ and tests/ | Packaging, unit tests, integration fixtures and browser checks | Use Vitest for engine tests and Playwright for user flows. Keep existing Node checks until equivalent coverage passes. |
+The optional room server helps browsers find one another and exchange connection details. File bytes travel directly between browsers after the receiver accepts. Manual pairing works without a room server.
 
-Vue Router provides navigation and Pinia exposes shared UI state. TypeScript models messages and transfer states. Vite builds relative assets. SCSS provides scoped styles and theme tokens. A client-rendered app needs no SSR, central database or mandatory cloud service. Defer additional CSS frameworks until there is a concrete need.
+```mermaid
+flowchart TD
+    App["Nearby · Vue application"] --> Views["Views and shared controls"]
+    Views --> State["Pinia stores"]
+    State --> Services["Application services"]
+    Services --> Transport["WebRTC transfer engine"]
+    Services --> Pairing["Signaling and discovery"]
+    Services --> Storage["Storage adapter"]
+    Pairing --> Manual["Manual offer and answer"]
+    Pairing --> Room["Optional Node room service"]
+    Room --> Observations["Host-only network observations"]
+    Room --> Presence["Joined devices and signaling"]
+    Transport <-->|Approved file transfer| Peer["Peer browser"]
+    Storage --> Session["Session history"]
+    Storage -.-> Local["IndexedDB · Phase 3 opt-in"]
+```
 
-### Transfer flow and ownership
+See [Code architecture](./CODE_ARCHITECTURE.md) for the proposed stack, folder layout, event flow, resource ownership and build outputs.
 
-1. A view sends an intent to a store action. The coordinator validates selection, limits and recipient availability. It assigns unique transfer and peer IDs.
-2. The selected signaling adapter exchanges an offer and answer, manually or through the room. The engine creates a reliable WebRTC channel and sends file metadata.
-3. The receiver accepts or declines. Begin byte delivery only after acceptance. Enforce limits on both ends, throttle the sender when its channel buffer fills and reject unexpected messages.
-4. Publish per-file and batch progress. Distinguish bytes queued, bytes received, verified receipt and user save. Show speed and approximate ETA only when meaningful.
-5. Transition from preparing to pairing, awaiting approval, transferring and awaiting receipt. End with delivered, declined, cancelled or failed. Phase 3 adds paused and reconnecting. Ignore late events from superseded attempts.
-6. Navigation detaches view listeners. The coordinator owns channels, files, object URLs, timers and cancellation. Release transport resources on terminal states. Retain received download URLs until dismissal or teardown.
+## Feature complexity
 
-### Trust and privacy
+These estimates describe engineering risk. The phase column identifies when to preserve or introduce each capability. A high rating reflects coordination across devices, asynchronous failures or data integrity requirements.
+
+| Feature | Complexity | Phase | Main concern |
+| --- | --- | --- | --- |
+| File selection and drag-and-drop | Low | 1 | Enforce file and batch limits before pairing. |
+| Joined device discovery | Medium | 1 | Expire stale sessions and distinguish identical device names. |
+| Manual WebRTC pairing | High | 1 | Handle invalid, expired and out-of-order offers and answers. |
+| Automatic room pairing | High | 1 | Match signaling messages with the correct peer and attempt. |
+| Network device list | Medium | 1 | Preserve host-only access and distinguish stale observations. |
+| Transfer state and acknowledgements | High | 1 | Avoid duplicate delivery and premature success. |
+| Speed, progress and ETA | Medium | 1–2 | Distinguish bytes queued from bytes received. |
+| Incoming approval and file saving | Medium | 1–2 | Maintain explicit consent and clear save status. |
+| Error handling and retry | High | 1 | Clean up channels and prevent late events from reviving a transfer. |
+| Local Node service and portable build | High | 1 | Preserve room isolation and a single-file launch. |
+| QR invitations | Medium | 2 | Choose the correct Wi-Fi address and protect the private room URL. |
+| Responsive screens and themes | Medium | 2 | Keep navigation accessible during a transfer. |
+| Large files and streaming | High | 3 | Bound memory and handle storage failures. |
+| Pause, resume and reconnection | High | 3 | Validate file identity and confirmed offsets. |
+| Multiple recipients and bandwidth controls | High | 3 | Isolate consent, failures and progress for each peer. |
+| Persistent history | Medium | 3 | Respect retention choices, quota and local data deletion. |
+
+## Issue hierarchy
+
+[Parent issue #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) tracks Nearby. P1–P3 and their task codes refer to the planned issue drafts. Each arrow represents a parent–child relationship. Tasks under the same phase are siblings.
+
+```mermaid
+flowchart LR
+    Root["#5 · Nearby"] --> P1["P1 · Architecture migration"]
+    Root --> P2["P2 · UX redesign"]
+    Root --> P3["P3 · Advanced transfers"]
+    P1 --> A1["P1.1 · Hub compatibility"]
+    P1 --> A2["P1.2 · Transfer engine"]
+    P1 --> A3["P1.3 · Vue shell and workflows"]
+    P1 --> A4["P1.4 · Standalone exports"]
+    P2 --> B1["P2.1 · Dashboard and devices"]
+    P2 --> B2["P2.2 · Send, receive and QR"]
+    P2 --> B3["P2.3 · Active transfers"]
+    P2 --> B4["P2.4 · History and settings"]
+    P3 --> C1["P3.1 · Streaming"]
+    P3 --> C2["P3.2 · Resume and reconnect"]
+    P3 --> C3["P3.3 · Concurrent transfers"]
+    P3 --> C4["P3.4 · Persistence and release"]
+```
+
+## Trust and privacy
 
 Room names and mDNS names are unverified. Only joined peers are selectable. Cached addresses can be stale and never prove presence or authorization. Keep the observations endpoint restricted to the loopback host and valid room key. No router password, active scanning or consent bypass.
 
@@ -64,6 +110,8 @@ Keep the current static manifest until the new distribution passes. Prefer the e
 ## Phase 2 · UX redesign
 
 Plan five primary views. Small interactions stay in accessible panels or dialogs. A view change must not interrupt an active transfer.
+
+### Proposed screens
 
 | View | Priority | Main behavior |
 | --- | --- | --- |
