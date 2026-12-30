@@ -4,7 +4,7 @@
 
 ## Current implementation and migration boundary
 
-Version 1.2.1 is a self-contained HTML and JavaScript client. It uses browser WebRTC data channels, a manual offer and answer exchange or optional HTTP polling for room signaling. The browser needs no build step. Node serves the room UI and provides local observations. Only the host can view them.
+Version 1.3.0 is a self-contained HTML and JavaScript client. It uses browser WebRTC data channels, a manual offer and answer exchange or optional HTTP polling for room signaling. A host-issued six-digit code can be redeemed once at /join for the existing room link. The Node service handles the signaling exchange. The browser needs no build step. Node serves the room UI and provides local observations. Only the host can view them.
 
 | Existing source | Responsibility today | Migration target |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Version 1.2.1 is a self-contained HTML and JavaScript client. It uses browser We
 | Node.js and HTTP polling | Retain as optional | Room presence, signaling and host-only network information. Browser-only mode remains available. |
 | Vitest | Adopt in Phase 1 | Deterministic engine tests with fake clock, transport and storage. |
 | Playwright | Adopt in Phase 1 | Two browser contexts, mobile layouts, pairing, consent, errors and download verification. |
-| Local QR generation | Evaluate in Phase 2 | Encode only the chosen invitation locally. Keep a copy-link fallback. |
+| Local QR encoding and decoding | Retain | Browser offers and answers use the embedded qr 0.7.3 library. Room-link QR invitations remain a Phase 2 option. |
 | IndexedDB | Introduce in Phase 3 | Opt-in history and storage migrations with quota recovery. |
 | Tailwind CSS | Optional, deferred | Reassess only if shared controls and SCSS prove insufficient. |
 | Nuxt, SSR and central database | Outside scope | The static client and optional local service cover the planned use cases. |
@@ -194,3 +194,8 @@ Build the portable output from compiled assets. The existing script embeds the c
 | Physical devices | Both directions on trusted Wi-Fi, byte comparison, interrupted transfers, throughput and platform limitations |
 
 Follow the release gates in [App architecture](./ARCHITECTURE.md). Record test environment and skipped scenarios in the relevant phase issue. Simulated channels do not establish physical-device interoperability.
+
+
+## Browser pairing QR
+
+The static client embeds the MIT-licensed qr 0.7.3 browser bundle in index.html so direct HTML and portable launches do not fetch scripts or transmit pairing codes to a third party. Rebuild the bundle with esbuild using IIFE format, global name NearbyQR, and the default exports of qr and qr/decode.js named encode and decode. Preserve the inline license. Scan only after a user action. Stop camera tracks on dialog close or page hide. Scanning populates the editable field and requires Apply code. Receiver approval is separate.

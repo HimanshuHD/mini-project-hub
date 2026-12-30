@@ -19,6 +19,32 @@ try {
       headers: { origin, authorization },
       body: JSON.stringify({ id, name: id, ...extra }),
     });
+  assert.equal(
+    (await fetch(origin + "/join")).headers.get("referrer-policy"),
+    "same-origin",
+  );
+  const issueCode = (authorization = key) =>
+    fetch(origin + "/pin", {
+      method: "POST",
+      headers: { origin, authorization },
+    });
+  const redeem = (code) =>
+    fetch(origin + "/join", {
+      method: "POST",
+      headers: { origin },
+      body: new URLSearchParams({ code }),
+      redirect: "manual",
+    });
+  assert.equal((await issueCode("wrong")).status, 403);
+  const { code, expires } = await (await issueCode()).json();
+  assert.match(code, /^[0-9]{6}$/);
+  assert(expires > Date.now() && expires <= Date.now() + 120000);
+  assert.equal((await redeem(code)).headers.get("location"), "/#" + key);
+  assert.equal((await redeem(code)).status, 403);
+  const second = await (await issueCode()).json();
+  for (let i = 0; i < 5; i++) assert.equal((await redeem("wrong")).status, 403);
+  assert.equal((await redeem(second.code)).status, 403);
+  console.log("One-time pairing and attempt limits passed.");
   const network = (authorization) =>
     fetch(origin + "/network", {
       method: "POST",

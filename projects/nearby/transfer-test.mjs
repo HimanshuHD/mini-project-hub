@@ -95,3 +95,84 @@ assert.equal(a.run("active"), null);
 console.log(
   "Simulated batch passed, including byte comparison and empty file.",
 );
+
+const bounds = client();
+bounds.run("add([{name:'max',size:1000000000}])");
+assert.equal(bounds.run("queue.length"), 1);
+bounds.run("add([{name:'extra',size:1}])");
+assert.equal(bounds.run("queue.length"), 1);
+assert.match(bounds.run("$('notice').textContent"), /1 GB/);
+const receiver = client();
+await receiver.run("start")("a", null, {});
+receiver.run("active.pc.channel").onmessage({
+  data: JSON.stringify([{ name: "oversize", size: 1000000001 }]),
+});
+assert.equal(receiver.run("active"), null);
+console.log("Batch boundary and oversize rejection passed.");
+if (process.env.NEARBY_LARGE_TEST === "1") {
+  const large = client();
+  await large.run("start")("a", null, {});
+  const channel = large.run("active.pc.channel");
+  let last;
+  channel.send = (value) => {
+    last = value;
+  };
+  channel.onmessage({
+    data: JSON.stringify([{ name: "large.bin", size: 1000000000 }]),
+  });
+  large.controls()[0].onclick();
+  for (let i = 0; i < 1000000000; i += 65536) {
+    const buffer = new Uint8Array(Math.min(65536, 1000000000 - i)).fill(
+      (i / 65536) % 251,
+    );
+    channel.onmessage({ data: buffer.buffer });
+  }
+  channel.onmessage({ data: "end" });
+  assert.equal(last, "received");
+  const blob = blobs.at(-1);
+  assert.equal(blob.size, 1000000000);
+  let count = 0;
+  for await (const block of blob.stream()) {
+    const bytes = Buffer.from(block);
+    for (let j = 0; j < bytes.length;) {
+      const n = Math.min(65536 - (count % 65536), bytes.length - j);
+      assert(
+        bytes
+          .subarray(j, j + n)
+          .equals(Buffer.alloc(n, Math.floor(count / 65536) % 251)),
+      );
+      j += n;
+      count += n;
+    }
+  }
+  assert.equal(count, 1000000000);
+  console.log("All 1,000,000,000 bytes verified through simulated receiver.");
+}
+
+// Exercise the exact offline bundle embedded in the portable and browser clients.
+const vendor = readFileSync("index.html", "utf8")
+  .split("<script>")[1]
+  .split("</script>")[0];
+const qr = vm.runInNewContext(vendor + "\nNearbyQR", {
+  TextEncoder,
+  TextDecoder,
+  Uint8Array,
+  Uint8ClampedArray,
+});
+for (const type of ["offer", "answer"]) {
+  const text = JSON.stringify({
+    type,
+    sdp: "v=0\r\n" + "a=candidate:sample 123456789\r\n".repeat(20),
+  });
+  const grid = qr.encode(text, "raw", { scale: 4, border: 4, ecc: "medium" });
+  const width = grid.length;
+  const data = new Uint8ClampedArray(width * width * 4).fill(255);
+  grid.forEach((row, y) =>
+    row.forEach((dark, x) => {
+      const start = (y * width + x) * 4;
+      if (dark) data.fill(0, start, start + 3);
+    }),
+  );
+  assert.equal(qr.decode({ width, height: width, data }), text);
+}
+console.log("Browser offer and answer QR round trips passed.");
