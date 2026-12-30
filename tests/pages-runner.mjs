@@ -26,6 +26,8 @@ for (const entry of [
   "vite.config.js",
   "src/main.js",
   "src/services/projectAnalyzer.js",
+  "src/services/runtimeContract.js",
+  "src/services/browserEngine.js",
   "tests/runner.test.js",
 ])
   assert.ok(sourceFiles[entry], entry);

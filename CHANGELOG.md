@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route Hub admission through the shared runtime contract with explicit admission intent; preserve existing staged checkout behavior.
+
 - Reuse the standalone source capability analyzer for Hub metadata suggestions without changing publishing runtime or admission checks.
 
 - Organize Build and Run as a standalone Vue micro-frontend with focused components and state, and expose its own npm commands through the Hub package.

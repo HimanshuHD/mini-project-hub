@@ -26,6 +26,21 @@ Keep the detected publishing runtime separate from the execution engine. A Vite 
 | Ambiguous workspace, conflicting lockfiles or unknown package manager | Ask for a project root or corrected source | Do not guess an install command |
 | Unsupported isolation, denied permission or insufficient resources | Block the affected capability | Keep source export available and avoid automatic escalation |
 
+### Implemented common runtime foundation (#30)
+
+`createRunInput(files, options)` snapshots a filtered byte map and computes a SHA-256 revision over sorted path/content digests, independent of ZIP order and timestamps. Input contains origin (upload or catalog), catalog ID when relevant, requested operation (preview or admission), analysis and required checks. It identifies the selected input; it does not itself authenticate a catalog archive or grant approval. The trusted adapter must treat snapshot bytes as read-only.
+
+| Interface | Implemented behavior |
+| --- | --- |
+| `createExecutionRun(input, adapter, onEvent)` | Unique run ID, effective engine/intent/revision plan and required check states |
+| `adapter.prepare(ctx)` / `adapter.start(ctx, prepared)` | Prepare and execute the reviewed operation; return a disposable preview of kind html or another future provider handle |
+| `ctx.emit(event)` | Adapter events carry run ID and increasing sequence; wrong-run, duplicate, stale and post-terminal messages rejected |
+| `start()` | Exactly one terminal result: passed, staged (npm test deferred), failed or cancelled; checks and diagnostic accompany it |
+| `stop()` / `dispose()` | Abort signal, stop adapter, release preview and dispose once; late preview released before teardown |
+| `buildAndTest(...)` | Compatibility facade copies the inert HTML and disposes the transient engine; UI keeps its own sandbox and admission gate |
+
+The browser engine is the only implemented adapter. It uses the existing lazy compiler and abortable sandbox startup probe; a declared npm test remains deferred. Cancellation is cooperative: an in-progress WebAssembly compile cannot be forcibly interrupted and stop waits for the adapter to settle. No Stop control, provider selection, catalog launch UI, registry access, persistent approval token or process isolation is added in this slice. A future adapter must cooperate with AbortSignal and implement its own resource cleanup, timeouts, output/permissions policy and bounded shutdown. Existing HTML preview ownership remains with the UI; the thin facade does not expose a long-lived runtime session to it yet.
+
 ### Run contract
 
 | Record | Minimum proposed fields |

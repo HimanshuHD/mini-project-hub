@@ -22,7 +22,9 @@ The runner is a standalone Vue project. All relative links below work from an ex
 | [layout.js](src/utils/layout.js) | Split dimensions and narrow layout | Minimums of 300 and 360 px plus a 14 px divider |
 | [files.js](src/utils/files.js) | Filter, unpack and repackage files | Accept a single entry root and reject unsafe paths |
 | [projectAnalyzer.js](src/services/projectAnalyzer.js) | Inventory normalized source root, HTML entries, package declarations, lockfiles and capability evidence | Pure deterministic report; never execute source or choose publication/launch policy |
-| [buildService.js](src/services/buildService.js) | Share build and startup checks | Keep the optional progress callback so the Hub form can call it independently |
+| [runtimeContract.js](src/services/runtimeContract.js) | Source revision, run identity, ordered events, check states, terminal result and teardown | Reject stale/wrong-run events and require passing checks before returning a preview |
+| [browserEngine.js](src/services/browserEngine.js) | First adapter for the existing compiler and startup probe | No npm commands; defer declared tests |
+| [buildService.js](src/services/buildService.js) | Shared compatibility facade over the runtime contract | Keep HTML, staged flag, analysis and optional progress callback |
 | [compiler.js](src/services/compiler.js) | Prepare index.html, inline resources and initialize WebAssembly | Load compiler resources on demand |
 | [bundle.js](src/services/bundle.js) | Resolve virtual paths, transform Vue components and bundle modules | Report the failing import or file |
 | [checks.js](src/services/checks.js) | Inspect the test declaration and check sandbox startup | Pending npm tests remain separate from a browser pass |
@@ -35,28 +37,30 @@ The runner is a standalone Vue project. All relative links below work from an ex
 ```mermaid
 sequenceDiagram
     participant UI as Runner or Hub form
-    participant S as Build service
-    participant C as Compiler
+    participant S as Build service facade
+    participant R as Runtime contract
+    participant E as Browser engine
     participant T as Startup probe
-    UI->>S: Validated file map and optional reporter
-    S->>S: Analyze source; detect declared npm tests
-    S->>C: Compile selected files
-    C-->>UI: Stage and module events when subscribed
-    C-->>S: HTML or build error
-    alt Compilation succeeds
-        S->>T: Probe the compiled document
-        alt Startup succeeds
-            T-->>S: Pass
-            S-->>UI: HTML and pending test flag
-        else Error or timeout
-            T-->>UI: Rejected run
-        end
-    else Compilation fails
-        S-->>UI: Diagnostic and blocked admission
+    UI->>S: Validated selected files and intent
+    S->>R: Snapshot, SHA-256 revision, analysis, checks
+    R->>E: prepare and start
+    E-->>R: Ordered progress and check events
+    R-->>UI: Progress through facade
+    E->>T: Probe compiled HTML
+    T-->>E: Pass or failure
+    alt Required checks pass or npm test deferred
+        E-->>R: Disposable HTML preview
+        R-->>S: One passed or staged result
+        S->>R: Copy HTML, dispose run
+        S-->>UI: HTML and staging flag
+    else Failure or cancellation
+        R->>E: Stop and dispose
+        R-->>S: One failed or cancelled result
+        S-->>UI: Diagnostic, no approval
     end
 ```
 
-The current API is `buildAndTest(files, compile, probe, report)`. Tests can inject a compiler and probe. The result is `{ html, staged, analysis }`. The analysis is also used by the Hub metadata suggestions; it is a read-only inventory, not an engine assignment. The staged flag signals a package test obligation. It does not mean that a checkout has already been written.
+The compatible API is `buildAndTest(files, compile, probe, report, options)`. Options supply intent, optional adapter and event observer for trusted integrations/tests. The return stays `{ html, staged, analysis }`. Both callers use the same browser engine by default. The Hub sets admission intent; the runner defaults to preview. The Hub verifies the manifest allowlist, which can exclude generated metadata. The run identity covers precisely the files passed, not an entire checkout. The UI continues owning visible iframe, saved HTML and source, and local admission. See [runtime architecture](RUNTIME_ARCHITECTURE.md) for implemented boundaries.
 
 ### Hub integration
 

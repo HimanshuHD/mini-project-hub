@@ -333,3 +333,227 @@ test("analysis preserves publishing runtime separately and only inventories requ
   assert.equal(result.staged, true);
   assert.deepEqual(result.analysis, inspected);
 });
+
+import {
+  createRunInput,
+  createExecutionRun,
+  engineReporter,
+} from "../src/services/runtimeContract.js";
+
+test("execution revision is deterministic, covers paths and bytes and snapshots input", async () => {
+  const files = bytes({
+    "index.html": "hello",
+    "src/main.js": "console.log(1)",
+  });
+  const catalog = await createRunInput(files, {
+    origin: "catalog",
+    catalogId: "demo",
+    operation: "preview",
+  });
+  const upload = await createRunInput(
+    Object.fromEntries(Object.entries(files).reverse()),
+  );
+  assert.equal(catalog.revision, upload.revision);
+  assert.equal(catalog.catalogId, "demo");
+  assert.equal(catalog.plan, undefined);
+  const pending = createRunInput(files);
+  files["index.html"][0] = 65;
+  assert.equal((await pending).revision, upload.revision);
+  assert.notEqual((await createRunInput(files)).revision, upload.revision);
+  await assert.rejects(
+    createRunInput(files, { origin: "catalog" }),
+    /Invalid execution input/,
+  );
+});
+
+test("runtime accepts ordered same-run events, emits one terminal and disposes handles once", async () => {
+  const input = await createRunInput(
+    bytes({
+      "index.html": "hello",
+      "package.json": { scripts: { test: "node --test" } },
+    }),
+  );
+  const events = [],
+    calls = [];
+  let ctx,
+    content = "<h1>Hello</h1>";
+  const adapter = {
+    id: "mock",
+    prepare(c) {
+      ctx = c;
+      calls.push("prepare");
+    },
+    start(c) {
+      const emit = (sequence, event, runId = c.runId) =>
+        c.emit({ sequence, runId, ...event });
+      assert.equal(
+        emit(2, { kind: "progress", title: "Build", message: "running" }),
+        true,
+      );
+      assert.equal(
+        emit(1, { kind: "progress", title: "Stale", message: "late" }),
+        false,
+      );
+      assert.equal(
+        emit(
+          3,
+          { kind: "progress", title: "Wrong", message: "other" },
+          "old-run",
+        ),
+        false,
+      );
+      assert.equal(
+        emit(2, { kind: "progress", title: "Duplicate", message: "late" }),
+        false,
+      );
+      assert.equal(
+        emit(3, { kind: "check", name: "build", state: "passed" }),
+        true,
+      );
+      assert.equal(
+        emit(4, { kind: "check", name: "startup", state: "passed" }),
+        true,
+      );
+      assert.equal(
+        emit(5, { kind: "check", name: "npm-test", state: "deferred" }),
+        true,
+      );
+      return {
+        kind: "html",
+        get html() {
+          return content;
+        },
+        dispose() {
+          calls.push("preview");
+          content = null;
+        },
+      };
+    },
+    stop() {
+      calls.push("stop");
+    },
+    dispose() {
+      calls.push("dispose");
+    },
+  };
+  const run = createExecutionRun(input, adapter, (e) => events.push(e));
+  const result = await run.start();
+  assert.equal(result.state, "staged");
+  assert.equal(result.preview.html, "<h1>Hello</h1>");
+  assert.equal(result.plan.revision, input.revision);
+  assert.equal(
+    ctx.emit({
+      runId: run.runId,
+      sequence: 99,
+      kind: "progress",
+      title: "Late",
+      message: "",
+    }),
+    false,
+  );
+  assert.equal(await run.start(), result);
+  await result.preview.dispose();
+  await Promise.all([run.dispose(), run.dispose(), result.preview.dispose()]);
+  assert.equal(result.preview.html, null);
+  assert.deepEqual(calls, ["prepare", "preview", "stop", "dispose"]);
+  assert.equal(events.filter((e) => e.kind === "terminal").length, 1);
+  assert.deepEqual(
+    events.map((e) => e.sequence),
+    events.map((_, i) => i + 1),
+  );
+});
+
+test("adapter failures and incomplete checks produce one failed result; disposal repeats safely", async () => {
+  for (const phase of ["prepare", "start", "checks"]) {
+    const input = await createRunInput(bytes({ "index.html": "hello" }));
+    const events = [],
+      calls = [];
+    const adapter = {
+      id: "mock",
+      prepare() {
+        if (phase === "prepare") throw Error("prepare broke");
+      },
+      start() {
+        if (phase === "start") throw Error("start broke");
+        return {
+          kind: "html",
+          html: "hello",
+          dispose() {
+            calls.push("preview");
+          },
+        };
+      },
+      stop() {
+        calls.push("stop");
+      },
+      dispose() {
+        calls.push("dispose");
+      },
+    };
+    const run = createExecutionRun(input, adapter, (e) => events.push(e));
+    const result = await run.start();
+    assert.equal(result.state, "failed");
+    assert.equal(result.preview, null);
+    assert.match(
+      result.error,
+      phase === "checks" ? /Required checks/ : /broke/,
+    );
+    await run.dispose();
+    await run.dispose();
+    assert.deepEqual(
+      calls,
+      phase === "checks" ? ["stop", "preview", "dispose"] : ["stop", "dispose"],
+    );
+    assert.equal(events.filter((e) => e.kind === "terminal").length, 1);
+  }
+});
+
+test("stop during start ignores late messages and releases late preview before disposal", async () => {
+  const input = await createRunInput(bytes({ "index.html": "hello" }));
+  let signalEntered, finishStart;
+  const entered = new Promise((r) => (signalEntered = r));
+  const unblock = new Promise((r) => (finishStart = r));
+  const events = [],
+    calls = [];
+  const adapter = {
+    id: "mock",
+    prepare() {},
+    async start(ctx) {
+      const reporter = engineReporter(ctx);
+      reporter.check("build", "running");
+      signalEntered();
+      await unblock;
+      assert.equal(ctx.signal.aborted, true);
+      assert.equal(reporter.progress("Late", "ignored"), false);
+      return {
+        kind: "html",
+        dispose() {
+          calls.push("preview");
+        },
+      };
+    },
+    stop() {
+      calls.push("stop");
+      finishStart();
+    },
+    dispose() {
+      calls.push("dispose");
+    },
+  };
+  const run = createExecutionRun(input, adapter, (e) => events.push(e));
+  const started = run.start();
+  await entered;
+  const stopped = run.stop();
+  const result = await started;
+  assert.equal(await stopped, result);
+  assert.equal(result.state, "cancelled");
+  assert.equal(
+    result.checks.find((c) => c.name === "build").state,
+    "cancelled",
+  );
+  assert.equal(result.preview, null);
+  await run.dispose();
+  await run.dispose();
+  assert.deepEqual(calls, ["stop", "preview", "dispose"]);
+  assert.equal(events.filter((e) => e.kind === "terminal").length, 1);
+});
