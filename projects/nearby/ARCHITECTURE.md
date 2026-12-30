@@ -1,6 +1,6 @@
 # Nearby app architecture
 
-**Status** — Proposed migration. The implementation baseline is 1.3.1. [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) owns the roadmap. [README](./README.md) covers running the current app.
+**Status** — Proposed migration. The implementation baseline is 1.4.0. [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) owns the roadmap. [README](./README.md) covers running the current app.
 
 ## Decision and rationale
 
@@ -10,9 +10,11 @@ Keep other Hub projects free to choose their own stack. Nearby remains independe
 
 ## Current behavior to preserve
 
+The dashboard opens Local file transfer (Send or Receive), server setup or invitations, Network settings and Transfers. Changing views keeps the active transfer in this tab.
+
 | Mode | Pairing | Data and limits |
 | --- | --- | --- |
-| Browser or Pages | Sender generates an offer, receiver applies it and returns an answer. Exchange fresh codes privately by text or by two QR scans per batch. | Direct WebRTC data channel. No Node requirement on client devices. |
+| Browser or Pages | Send generates a connection string on selection. Receive creates the answer and confirms after the sender applies it. Exchange fresh codes privately by text or by two QR scans per batch. | Direct WebRTC data channel. No Node requirement on client devices. |
 | Local service | Node serves the UI and exchanges room presence and signaling messages. A complete invitation URL or a six-digit code entered at the local /join address joins the room. | File bytes travel between peers. The loopback host may view cached IPv4 neighbours and passive mDNS announcements. |
 | Portable service | Running `node portable.mjs` generates `Nearby.mjs`. | One file plus Node 22 or later. No separate Hub, UI files or npm installation at runtime. |
 

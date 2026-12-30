@@ -4,7 +4,9 @@
 
 ## Current implementation and migration boundary
 
-Version 1.3.1 is a self-contained HTML and JavaScript client. It uses browser WebRTC data channels, a manual offer and answer exchange or optional HTTP polling for room signaling. A host-issued six-digit code can be redeemed once at /join for the existing room link. The Node service handles the signaling exchange. The browser needs no build step. Node serves the room UI and provides local observations. Only the host can view them.
+Version 1.4.0 is a self-contained HTML and JavaScript client. It uses browser WebRTC data channels, a manual offer and answer exchange or optional HTTP polling for room signaling. A host-issued six-digit code can be redeemed once at /join for the existing room link. The Node service handles the signaling exchange. The browser needs no build step. Node serves the room UI and provides local observations. Only the host can view them.
+
+Hash routes keep the optional room key before the route and work from file URLs. Manual Receive retains the offer’s ICE credentials, queues candidate lines by media index and withholds the end marker. Confirmation releases the candidates via addIceCandidate. An earlier data channel opening skips confirmation. Each manual tab starts its own five-minute timer. Room signaling uses the full description unchanged.
 
 | Existing source | Responsibility today | Migration target |
 | --- | --- | --- |

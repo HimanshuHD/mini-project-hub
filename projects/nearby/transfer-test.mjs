@@ -35,7 +35,8 @@ class Peer {
       sdp: "v=0\r\na=candidate:fixture",
     };
   }
-  setRemoteDescription() {
+  addIceCandidate(c) { this.candidate = c; }
+  setRemoteDescription(d) { this.remote = d;
     this.ondatachannel({ channel: (this.channel = { receiver: true }) });
   }
   close() {}
@@ -59,7 +60,7 @@ function client() {
     ArrayBuffer,
     Blob,
     performance,
-    setTimeout,
+    setInterval, clearInterval, setTimeout,
     clearTimeout,
     URL: { createObjectURL: (b) => blobs.push(b) },
   });
@@ -83,6 +84,10 @@ assert.match(b.run("$('hint').textContent"), /Invalid code/);
 b.run("$('input')").value = a.run("$('out').value");
 await b.run("$('apply').onclick()");
 assert.equal(JSON.parse(b.run("$('out').value")).type, "answer");
+assert(!b.run("active.pc.remote.sdp").includes("candidate:"));
+assert.equal(b.run("active.pc.candidate"), undefined);
+await b.run("$('confirmPair').onclick()");
+assert.equal(b.run("active.pc.candidate.candidate"), "candidate:fixture");
 const x = a.run("active.pc.channel"),
   y = b.run("active.pc.channel");
 x.send = (data) => queueMicrotask(() => y.onmessage({ data }));
@@ -194,7 +199,7 @@ assert.match(noRoute.run("$('hint').textContent"), /No WebRTC network address/);
 console.log("Empty WebRTC route stops before sharing the offer.");
 
 for (const [method, expected] of [
-  ["setRemoteDescription", /could not apply the offer/],
+  ["setRemoteDescription", /could not apply the connection string/],
   ["createAnswer", /could not create a WebRTC answer/],
 ]) {
   const broken = client();
