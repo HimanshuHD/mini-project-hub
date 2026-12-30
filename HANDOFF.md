@@ -6,6 +6,10 @@ Read [AGENTS.md](AGENTS.md) first. See [README.md](README.md) for setup.
 
 Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.js service and a static GitHub Pages gallery. Repository apps ship with an authored `project.json`. Reserve Add Project for external folders and ZIPs, generating metadata from the form. Both `package.json` and npm commands are optional. See [architecture #4](https://github.com/HimanshuHD/mini-project-hub/issues/4).
 
+## Approved next architecture
+
+See [Hub architecture](ARCHITECTURE.md) and [Build and Run roadmap](projects/build-and-run/ISSUES.md). Hub and Required runner remain permanent independent builds. Consumers (including Nearby) use temporary on-demand sessions; main Pages builds only infrastructure and packages reviewed visible source archives. Existing deployment behavior remains until the launch path is verified. Start #29, evaluate #32 in parallel, follow #30 and Phase 1 decision #34. #49–#51 track the Pages split, runtime migration and validation.
+
 ## Snapshot · 30 Dec 2026
 
 - **On main** — PR #7 added the issue-first workflow, #2 added Build and Run and #8 added catalog discovery.

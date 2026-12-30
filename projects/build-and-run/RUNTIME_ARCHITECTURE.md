@@ -12,6 +12,9 @@ The console displays stage events and selected preview output. The sandbox allow
 
 ## Proposed execution plan
 
+The [Hub-wide decision](https://github.com/HimanshuHD/mini-project-hub/blob/main/ARCHITECTURE.md) limits permanent builds to the Hub and Required runner. A catalog launch supplies the reviewed source revision to the same execution planner as a user upload. The metadata launch mode is independent of engine capability. Prepare a new disposable workspace on explicit Run; download and install only according to the reviewed plan. Keep optional saved source and exported artifacts outside the temporary workspace. A stopped session cannot leave an active preview or approval. No consumer packages, scripts or builds execute in the main Pages deployment.
+
+
 Keep the detected publishing runtime separate from the execution engine. A Vite project may preview through the browser compiler while still needing a clean npm build for publication.
 
 | Signal | Plan | If the plan cannot run |
@@ -33,7 +36,7 @@ Keep the detected publishing runtime separate from the execution engine. A Vite 
 | Check | Name, required flag, state, elapsed time, exit code when applicable and diagnostic |
 | Result | Run ID, source revision, effective plan, check results, preview handle and artifact references |
 
-A source revision represents the exact files selected for execution. Changing a file, external package configuration, lockfile or execution plan invalidates the corresponding approval. UI-only metadata edits should not reinstall dependencies. The Hub must verify the actual source it accepts.
+A source revision represents the exact files selected for execution. For catalog entries it identifies the reviewed published archive, validated before mounting. Admission verification applies to the exact revision and required checks. A later launch creates a separate run; it does not confer checkout or publication authority. Changing a file, external package configuration, lockfile or execution plan invalidates the corresponding approval. UI-only metadata edits should not reinstall dependencies. The Hub must verify the actual source it accepts.
 
 ```mermaid
 stateDiagram-v2

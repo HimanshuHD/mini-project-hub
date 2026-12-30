@@ -1,5 +1,7 @@
 # Mini Project Hub
 
+[Approved target architecture](ARCHITECTURE.md) — only the Hub and Required Build and Run will be permanently built by Pages. Other mini projects will launch on demand from approved source through Build and Run. The instructions below describe the current implementation until #49–#51 migrate it.
+
 For planning, use the [native sub-issue workflow](.github/issue-plans/README.md) to publish full Markdown briefs from each project’s `ISSUES.md`, expand a roadmap or add one child.
 
 Local Vue 3 + Vite workspace for trusted frontend ZIPs. Use Node 22.13+ (22.x) or Node 24+.
