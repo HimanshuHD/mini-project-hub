@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix the Nodepod built-artifact preview for the observed malformed relative `.assets/` Vite resource references while preserving confined asset resolution and startup validation (#57).
+
 - Add a Nodepod-only portable fixture assertion, retain the native node test-runner probe, and add clickable read-only source/runtime files and manifest-derived npm command suggestions (#57).
 
 - Add a fixture source/runtime file tree, editable reviewed-command prompt, reusable manual Nodepod workspace, stop/reset controls and explicit manual built-artifact preview (#57).

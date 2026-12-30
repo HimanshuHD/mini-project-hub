@@ -3,6 +3,36 @@
 export const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 const root = "/home/project/dist/";
+// Nodepod 1.11.2 has emitted ".assets/..." for Vite's base "./".
+// Recognize only this exact missing-slash form and normal sibling paths;
+// never resolve arbitrary URLs or paths outside the built assets directory.
+export function resolveArtifactPath(path, extension) {
+  if (extension !== "css" && extension !== "js")
+    throw Error("Unsupported artifact extension");
+  if (typeof path !== "string")
+    throw Error("Unsupported artifact path: " + path);
+  const normalized = path.replace(/^\.\/?assets\//, "assets/");
+  if (
+    !new RegExp("^assets/[a-zA-Z0-9_.-]+\\." + extension + "$").test(normalized)
+  )
+    throw Error("Unsupported artifact path: " + path);
+  return root + normalized;
+}
+async function readAsset(fs, path, extension) {
+  const resolved = resolveArtifactPath(path, extension);
+  try {
+    return await fs.readFile(resolved, "utf8");
+  } catch (cause) {
+    throw new Error(
+      "Built artifact missing or unreadable: " +
+        path +
+        " (resolved to " +
+        resolved +
+        ")",
+      { cause },
+    );
+  }
+}
 export async function artifactHTML(fs) {
   const doc = new DOMParser().parseFromString(
     await fs.readFile(root + "index.html", "utf8"),
@@ -17,33 +47,16 @@ export async function artifactHTML(fs) {
     !scripts[0].hasAttribute("src")
   )
     throw Error("Expected a single built module");
-  const local = (path, extension) => {
-    const normalized = path?.replace(/^\.\//, "");
-    if (
-      !normalized ||
-      !new RegExp("^assets/[a-zA-Z0-9_.-]+\\." + extension + "$").test(
-        normalized,
-      )
-    )
-      throw Error("Unsupported artifact path: " + path);
-    return root + normalized;
-  };
   for (const link of doc.querySelectorAll("link")) {
     if (link.rel !== "stylesheet")
       throw Error("Unsupported artifact link: " + link.rel);
-    const css = await fs.readFile(
-      local(link.getAttribute("href"), "css"),
-      "utf8",
-    );
+    const css = await readAsset(fs, link.getAttribute("href"), "css");
     if (/<\/style/i.test(css)) throw Error("Unsafe style content");
     const style = doc.createElement("style");
     style.textContent = css;
     link.replaceWith(style);
   }
-  const js = await fs.readFile(
-    local(scripts[0].getAttribute("src"), "js"),
-    "utf8",
-  );
+  const js = await readAsset(fs, scripts[0].getAttribute("src"), "js");
   if (/<\/script/i.test(js)) throw Error("Unsafe script content");
   scripts[0].removeAttribute("src");
   scripts[0].removeAttribute("crossorigin");
