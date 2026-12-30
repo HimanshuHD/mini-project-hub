@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Send a freshly tested source ZIP from Build and Run to the Hub’s Add Project dialog without another upload.
 - Open Add Project in the Hub and reuse Build and Run checks for external folders and ZIPs before checkout.
 - Show searchable project tags and require project tests before admission and Pages publication.
 

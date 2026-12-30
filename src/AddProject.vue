@@ -52,15 +52,20 @@ async function task(fn) {
     busy.value = false;
   }
 }
-function open() {
+const fromRunner = ref(false);
+function open(transfer) {
+  if (dialog.value.open) return;
+  fromRunner.value = !!transfer;
   checked.value = null;
   choices.value = [];
   files.value = null;
   sourceName.value = error.value = done.value = "";
   dialog.value.showModal();
+  if (transfer) load(transfer.source, transfer.name, true);
 }
 defineExpose({ open });
-function load(input, name) {
+function load(input, name, direct = false) {
+  fromRunner.value = direct;
   if (!input) return;
   task(async () => {
     files.value = null;
@@ -70,6 +75,10 @@ function load(input, name) {
     all = await readSource(input);
     choices.value = roots(all);
     selectRoot(choices.value[0]);
+    if (direct && files.value) {
+      if (!existing.value) draft.value.title = name;
+      await verifyCurrent();
+    }
   });
 }
 function selectRoot(root) {
@@ -111,20 +120,21 @@ function attach(file) {
   });
 }
 function testSource() {
+  task(verifyCurrent);
+}
+async function verifyCurrent() {
   checked.value = null;
-  task(async () => {
-    const source = { ...files.value };
-    if (extra && !source["package.json"]) source["package.json"] = extra;
-    const { compile } =
-      await import("../projects/build-and-run/src/runner/compiler.js");
-    checked.value = await verifyImport(
-      source,
-      draft.value,
-      compile,
-      smokeTest,
-      props.ids,
-    );
-  });
+  const source = { ...files.value };
+  if (extra && !source["package.json"]) source["package.json"] = extra;
+  const { compile } =
+    await import("../projects/build-and-run/src/runner/compiler.js");
+  checked.value = await verifyImport(
+    source,
+    draft.value,
+    compile,
+    smokeTest,
+    props.ids,
+  );
 }
 function save(local) {
   task(async () => {
@@ -177,7 +187,11 @@ function save(local) {
       <button class="primary" @click="dialog.close()">Done</button></template
     >
     <fieldset v-else :disabled="busy">
-      <p>
+      <p v-if="fromRunner" role="status">
+        From Build and Run ·
+        {{ busy ? "Checking source…" : "Review the details before saving." }}
+      </p>
+      <p v-else>
         Import an external project with index.html. ZIP up to 50 MB. Use trusted
         code only. The startup test runs the app in a sandbox and may contact
         external services.

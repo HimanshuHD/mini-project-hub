@@ -4,4 +4,4 @@ Use Node 22.13+ or 24+. Run npm ci, npm test and npm run dev from this folder. F
 
 Choose a trusted ZIP containing one index.html. Supports HTML, JavaScript modules, Vue SFCs with plain CSS and Pinia. The browser compiler does not install arbitrary dependencies or execute custom Vite plugins. Scripts may contact external services. The first module build loads WebAssembly. Browser copies use IndexedDB on the current origin.
 
-Build and test checks for rendered content and startup errors in a sandbox. It does not run npm scripts. Download the source ZIP for use with the Hub’s Add Project dialog. The Hub imports the compiler and startup checks directly. This standalone app has no dependency on the Hub.
+Build and test checks for rendered content and startup errors in a sandbox. It does not run npm scripts. When opened through the Hub, click **Add to Mini Hub** after a fresh passing build to send only the source ZIP and title to the Hub for review. Rebuild saved copies first. Independent exports retain the Source ZIP download without requiring a Hub connection. The Hub imports the compiler and startup checks directly. This standalone app has no dependency on the Hub.

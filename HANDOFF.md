@@ -17,4 +17,4 @@ Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.j
 
 Check [live PRs](https://github.com/HimanshuHD/mini-project-hub/pulls) and the linked issue before editing. Use separate branches for parallel tasks. Record unfinished work and checks in the issue. At handoff, refresh only changed lines against the latest main and preserve other contributors’ updates.
 
-Build and Run is tagged Required. Use the + shortcut for external imports. Projects with npm tests stage in .hub-pending/ until npm run admit -- <slug> succeeds. Check all listed projects with npm run check:projects.
+Build and Run is tagged Required. Use + for external imports or Add to Mini Hub after a passing Build and Run preview. Both paths share the Hub form. Projects with npm tests stage in .hub-pending/ until npm run admit -- <slug> succeeds. Check all listed projects with npm run check:projects.

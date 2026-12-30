@@ -1,5 +1,5 @@
 <script setup>
-import { ref, shallowRef, onMounted, computed } from "vue";
+import { ref, shallowRef, onMounted, onUnmounted, computed } from "vue";
 import { X, Play, Trash2 } from "lucide-vue-next";
 import { library } from "./db";
 import { unpack, sourceZip, buildZip, slugFor } from "./files";
@@ -17,6 +17,32 @@ const dialog = ref(),
 const passed = ref(false),
   staged = ref(false);
 
+// Only a connected host can receive a source ZIP, and only on an explicit click.
+const hub = shallowRef(null);
+function connect(event) {
+  if (
+    parent === window ||
+    event.source !== parent ||
+    event.data?.type !== "hub:connect" ||
+    !event.ports[0]
+  )
+    return;
+  hub.value?.close();
+  hub.value = event.ports[0];
+}
+window.addEventListener("message", connect);
+onUnmounted(() => {
+  window.removeEventListener("message", connect);
+  hub.value?.close();
+});
+function addToHub() {
+  if (!passed.value || busy.value || !entry.value || !hub.value) return;
+  hub.value.postMessage({
+    type: "hub:add",
+    name: entry.value.name,
+    source: entry.value.source,
+  });
+}
 const slug = computed(() => {
   try {
     return slugFor(name.value);
@@ -176,6 +202,14 @@ function remove() {
         }}
       </p>
       <footer>
+        <button
+          v-if="hub"
+          class="primary"
+          :disabled="busy || !passed"
+          @click="addToHub"
+        >
+          Add to Mini Hub
+        </button>
         <button :disabled="busy" @click="run">
           {{ busy ? "Working…" : "Rebuild and test" }}</button><button
           @click="download(entry.source, '-source')"
