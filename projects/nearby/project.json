@@ -27,6 +27,8 @@
     "index.html",
     "assets/icon.svg",
     "README.md",
+    "ARCHITECTURE.md",
+    "CODE_ARCHITECTURE.md",
     "CHANGELOG.md",
     "package.json",
     "Start.cmd",
