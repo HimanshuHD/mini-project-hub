@@ -164,3 +164,57 @@ test("JSON metadata imports supported fields only", () => {
   assert.throws(() => configFields(strToU8("bad")), /valid JSON/);
   assert.throws(() => configFields(strToU8("[]")), /JSON object/);
 });
+
+import { droppedFiles } from "../src/sourceDrop.js";
+test("directory drops retain nested paths across reader batches", async () => {
+  const file = (name) => ({
+    name,
+    isFile: true,
+    file: (ok) => ok(new File(["hi"], name)),
+  });
+  function directory(name, ...batches) {
+    return {
+      name,
+      isDirectory: true,
+      createReader: () => ({ readEntries: (ok) => ok(batches.shift() || []) }),
+    };
+  }
+  const root = directory(
+    "demo",
+    [file("index.html")],
+    [directory("src", [file("main.js")])],
+  );
+  const drop = await droppedFiles({
+    items: [{ kind: "file", webkitGetAsEntry: () => root }],
+  });
+  assert.deepEqual(Object.keys(await readSource(drop.files)), [
+    "demo/index.html",
+    "demo/src/main.js",
+  ]);
+});
+test("module detection drives output despite config and form overrides", async () => {
+  for (const [html, runtime] of [
+    [
+      '<!-- <script type="module"> --><script data-type="module"></script>',
+      "static",
+    ],
+    ['<script type="module" src="./main.js"></script>', "vite"],
+  ]) {
+    const files = await readSource([
+      new File(["<title>Travel Map</title>" + html], "index.html"),
+    ]);
+    const { fields } = suggestions(files, "demo");
+    assert.equal(fields.title, "Travel Map");
+    assert.equal(fields.runtime, runtime);
+    const config = configFields(strToU8('{"title":"Test","runtime":"vite"}'));
+    assert(!("runtime" in config));
+    const result = prepare(files, {
+      ...fields,
+      runtime: runtime === "vite" ? "static" : "vite",
+    });
+    assert.equal(
+      JSON.parse(new TextDecoder().decode(result["project.json"])).runtime,
+      runtime,
+    );
+  }
+});
