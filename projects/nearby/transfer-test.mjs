@@ -26,7 +26,7 @@ class Peer {
   setLocalDescription() {
     this.localDescription = {
       type: this.channel?.receiver ? "answer" : "offer",
-      sdp: "v=0",
+      sdp: "v=0\r\na=candidate:fixture",
     };
   }
   setRemoteDescription() {
@@ -103,7 +103,7 @@ bounds.run("add([{name:'extra',size:1}])");
 assert.equal(bounds.run("queue.length"), 1);
 assert.match(bounds.run("$('notice').textContent"), /1 GB/);
 const receiver = client();
-await receiver.run("start")("a", null, {});
+await receiver.run("start")("a", null, { sdp: "a=candidate:fixture" });
 receiver.run("active.pc.channel").onmessage({
   data: JSON.stringify([{ name: "oversize", size: 1000000001 }]),
 });
@@ -111,7 +111,7 @@ assert.equal(receiver.run("active"), null);
 console.log("Batch boundary and oversize rejection passed.");
 if (process.env.NEARBY_LARGE_TEST === "1") {
   const large = client();
-  await large.run("start")("a", null, {});
+  await large.run("start")("a", null, { sdp: "a=candidate:fixture" });
   const channel = large.run("active.pc.channel");
   let last;
   channel.send = (value) => {
@@ -176,3 +176,13 @@ for (const type of ["offer", "answer"]) {
   assert.equal(qr.decode({ width, height: width, data }), text);
 }
 console.log("Browser offer and answer QR round trips passed.");
+
+const noRoute = client();
+noRoute.run(
+  "RTCPeerConnection.prototype.setLocalDescription=function(){this.localDescription={type:'offer',sdp:'v=0'}}",
+);
+await noRoute.run("start")("b", [new File(["hi"], "test.txt")]);
+assert.equal(noRoute.run("active"), null);
+assert.equal(noRoute.run("$('out').value"), "");
+assert.match(noRoute.run("$('hint').textContent"), /No WebRTC network address/);
+console.log("Empty WebRTC route stops before sharing the offer.");

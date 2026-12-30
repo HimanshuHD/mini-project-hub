@@ -314,7 +314,8 @@ async function poll(){
  else start(from,null,data.offer)
  }else if(active?.peer===from){
  if(data.busy)active.finish('Device busy. Try again.')
- else if(data.answer)active.pc.setRemoteDescription(data.answer).catch(active.fail)
+ else if(data.unreachable)active.finish('The receiver could not find a usable network address. Reopen both tabs and check local network access.')
+ else if(data.answer)active.answer(data.answer).catch(active.fail)
  }
  }
  }catch{$('observations').hidden=true;online=false;$('status').textContent='Reconnecting…';render()}
@@ -343,14 +344,28 @@ else {
      if(desc.type==='answer'&&!active){$('hint').textContent='Generate an offer with Send files before applying an answer.';return}
      if(desc.type==='offer'&&!active)await start('manual',null,desc)
      else if(desc.type==='answer'&&active?.pc.signalingState==='have-local-offer'){
-       await active.pc.setRemoteDescription(desc)
-       $('hint').textContent='Answer applied. Connecting…'
+       await active.answer(desc)
      }else throw Error()
      setCode('input','')
    }catch{$('hint').textContent='Invalid code. Copy the entire generated offer or answer, including the braces.'}finally{$('apply').disabled=!$('input').value.trim()}
  }
 }
 $('send').onclick=()=>{const batch=queue;queue=[];start(selected,batch)}
+function hasRoute(desc){
+ return /^a=candidate:/m.test(desc?.sdp||'')
+}
+function gather(pc){
+ if(pc.iceGatheringState==='complete')return
+ return new Promise(resolve=>{
+  function complete(){
+   clearTimeout(deadline)
+   pc.onicegatheringstatechange=null
+   resolve()
+  }
+  const deadline=setTimeout(complete,12000)
+  pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')complete()}
+ })
+}
 async function start(peer,batch,offer){
  if(typeof RTCPeerConnection==='undefined'){
    if(batch)queue=batch
@@ -367,7 +382,24 @@ async function start(peer,batch,offer){
  bar.max=1;bar.value=0
  let lastPaint=-Infinity
  let ch,meta=batch?.map(({name,size})=>({name,size})),index=0,bytes=0,fileBytes=0,parts=[],received=[],since,done=false,accepted=false,timer
- const fail=()=>finish('Connection interrupted. Check Wi-Fi and retry.')
+ let phase='pairing'
+ const failures={
+  pairing:'Pairing could not finish. Use fresh codes from both tabs or rejoin the room.',
+  connecting:'No direct connection. Keep both devices on the same non-guest Wi-Fi, allow local network access and retry.',
+  approval:'No approval received. Keep both tabs open and accept the request within two minutes.',
+  transfer:'File transfer stopped after data exchange began. Keep both tabs open and retry the batch.',
+  receipt:'Delivery unconfirmed. Check the receiving device before sending again.'
+ }
+ const fail=()=>finish(failures[phase])
+ async function answer(desc){
+  if(done||pc.signalingState!=='have-local-offer')return
+  if(!hasRoute(desc)){finish('The answer contains no network address. Generate a fresh answer on the receiver.');return}
+  await pc.setRemoteDescription(desc)
+  if(done||ch?.readyState==='open')return
+  phase='connecting';timeout()
+  info.textContent='Answer applied. Connecting to receiver…'
+  if(!key)$('hint').textContent=info.textContent
+ }
  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')fail()}
  function timeout(ms=45000){clearTimeout(timer);timer=setTimeout(fail,ms)}
  function finish(message,success=false){
@@ -379,7 +411,7 @@ async function start(peer,batch,offer){
  else setTimeout(()=>pc.close(),3000)
  parts=[];render()
  }
- active={peer,pc,finish,fail};render();timeout(key?45000:300000)
+ active={peer,pc,finish,fail,answer};render();timeout(key?45000:300000)
  const cancel=()=>{if(ch?.readyState==='open')ch.send('cancel');finish('Cancelled')}
  el(controls,'button','Cancel',cancel)
  function update(){
@@ -395,27 +427,28 @@ async function start(peer,batch,offer){
  since=performance.now()
  for(const f of batch){
  info.textContent=f.name
- for(let offset=0;offset<f.size;offset+=65536){
- const buf=await f.slice(offset,offset+65536).arrayBuffer()
+ const chunkSize=Math.min(16384,pc.sctp?.maxMessageSize||16384)
+ for(let offset=0;offset<f.size;offset+=chunkSize){
+ const buf=await f.slice(offset,offset+chunkSize).arrayBuffer()
  if(ch.bufferedAmount>2097152)await new Promise(resolve=>{ch.onbufferedamountlow=resolve;ch.onclose=()=>{resolve();fail()}})
  if(done)return
  ch.send(buf);bytes+=buf.byteLength;update()
  }
  ch.send('end')
  }
- info.textContent='Waiting for receipt…'
+ if(!done){phase='receipt';timeout();info.textContent='Waiting for receipt…'}
  }
  function bind(channel){
  ch=channel;ch.binaryType='arraybuffer';ch.bufferedAmountLowThreshold=524288
  ch.onclose=fail;ch.onerror=fail
- ch.onopen=()=>{if(!key){setCode('out','');$('hint').textContent='Connected. Check Transfers below.'}timeout(120000);if(batch){info.textContent='Waiting for approval · '+size(sum(meta));ch.send(JSON.stringify(meta))}}
+ ch.onopen=()=>{phase='approval';if(!key){setCode('out','');$('hint').textContent='Connected. Check Transfers below.'}timeout(120000);if(batch){info.textContent='Waiting for approval · '+size(sum(meta));ch.send(JSON.stringify(meta))}}
  ch.onmessage=({data})=>{
  if(done)return
  try{
  if(data==='cancel')return finish('Cancelled by other device')
  if(batch){
- if(data==='accept'&&!accepted){accepted=true;sendFiles().catch(fail)}
- else if(data==='received'&&accepted){bar.value=1;finish('Delivered · '+batch.length+' files',true)}
+ if(data==='accept'&&!accepted){accepted=true;phase='transfer';timeout();sendFiles().catch(fail)}
+ else if(data==='received'&&accepted){bar.value=1;finish('Delivered · '+batch.length+(batch.length===1?' file':' files'),true)}
  else fail()
  return
  }
@@ -424,14 +457,14 @@ async function start(peer,batch,offer){
  if(!Array.isArray(meta)||!meta.length||meta.length>50||meta.some(f=>typeof f.name!=='string'||!Number.isSafeInteger(f.size)||f.size<0)||sum(meta)>limit)return fail()
  info.textContent=meta.map(f=>f.name).join(', ')+' · '+size(sum(meta))+(sum(meta)>268435456?' · Large batch. Keep this tab open and ensure enough memory and storage.':'')
  controls.replaceChildren()
- el(controls,'button','Accept',()=>{accepted=true;since=performance.now();timeout();controls.replaceChildren();el(controls,'button','Cancel',cancel);ch.send('accept')}).className='primary'
+ el(controls,'button','Accept',()=>{accepted=true;phase='transfer';since=performance.now();timeout();controls.replaceChildren();el(controls,'button','Cancel',cancel);ch.send('accept')}).className='primary'
  el(controls,'button','Decline',cancel);card.scrollIntoView({behavior:'smooth'});return
  }
  if(!accepted)return fail()
  const f=meta[index]
  info.textContent=f.name
  if(data==='end'){
- const blob=new Blob(parts);if(blob.size!==f.size)return fail()
+ const blob=new Blob(parts);if(blob.size!==f.size)return finish('Received file size differs from the offer. Retry the batch.')
  received.push(blob);parts=[];fileBytes=0;index++;update()
  if(index===meta.length){
  ch.send('received');finish('Received · Save each file below',true)
@@ -450,13 +483,24 @@ async function start(peer,batch,offer){
  }
  }
  try{
+ if(offer&&!hasRoute(offer)){
+   finish('Offer has no network address. Ask the sender to retry with local network access.')
+   if(key)api({to:peer,data:{unreachable:true}}).catch(()=>{})
+   return
+ }
  if(batch)bind(pc.createDataChannel('files'))
  else{pc.ondatachannel=e=>bind(e.channel);await pc.setRemoteDescription(offer)}
  await pc.setLocalDescription()
- if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{pc.onicecandidate=e=>{if(!e.candidate)resolve()};setTimeout(resolve,4000)})
- if(!done&&pc.localDescription?.sdp&&!pc.localDescription.sdp.includes('a=candidate:')){
-   info.textContent='No local WebRTC address found. Check network permissions and Wi-Fi.'
+ info.textContent='Finding a network address…'
+ await gather(pc)
+ if(done||ch?.readyState==='open')return
+ if(!hasRoute(pc.localDescription)){
+   finish('No WebRTC network address on this device. Open Nearby in a full browser tab, allow local network access and retry.')
+   if(key&&!batch)api({to:peer,data:{unreachable:true}}).catch(()=>{})
+   return
  }
+ phase=batch?'pairing':'connecting'
+ info.textContent=batch?'Waiting for the receiver’s answer…':'Waiting for the sender to connect…'
  if(!done&&!key&&ch?.readyState!=='open'){
    $('outLabel').textContent=batch?'Your generated offer':'Your generated answer'
    setCode('out',JSON.stringify(pc.localDescription)||'')

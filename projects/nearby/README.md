@@ -1,6 +1,6 @@
 # Nearby
 
-**Current release · 1.3.0** — Use the browser directly or run the optional Node service on a trusted local network. The instructions below apply to this release.
+**Current release · 1.3.1** — Use the browser directly or run the optional Node service on a trusted local network. The instructions below apply to this release.
 
 ## Architecture and roadmap
 
@@ -59,7 +59,15 @@ Windows and macOS use the system ARP table. Linux reads /proc/net/arp. Private I
 
 The HTTP room server exchanges names and WebRTC connection information. Anyone with the link and network access can join. Names are self-reported. HTTP does not authenticate the host or protect signaling from interception. Use only on trusted networks. Never expose this port publicly. No external relay or discovery service is configured. Guest Wi-Fi isolation, VPNs, firewalls or browser restrictions can prevent connections. Keep tabs awake and in the foreground.
 
-One transfer per tab, 50 files and 1 GB (1,000,000,000 bytes) total per batch. Use smaller batches on low-memory phones. The receiver keeps Blob data until dismissal. Both peers should use 1.3.0 or newer above the old 256 MiB limit. This is not streaming to disk. Sender progress measures data queued locally, receiver progress measures incoming bytes. Speed is the average since acceptance and ETA is approximate. Delivered means the receiver assembled the expected sizes in memory. Retry restarts the batch. No background resume or persistent history.
+One transfer per tab, 50 files and 1 GB (1,000,000,000 bytes) total per batch. Use smaller batches on low-memory phones. The receiver keeps Blob data until dismissal. Both peers should use 1.3.1 or newer above the old 256 MiB limit. This is not streaming to disk. Sender progress measures data queued locally, receiver progress measures incoming bytes. Speed is the average since acceptance and ETA is approximate. Delivered means the receiver assembled the expected sizes in memory. Retry restarts the batch. No background resume or persistent history.
+
+## If a connection fails
+
+Try a small text file first, with both devices awake, on the same trusted non-guest network. Open Nearby in separate full browser tabs. Allow local network access if prompted. Check whether the receiver sees Accept.
+
+- Before Accept, a room listing or QR exchange confirms signaling only. No WebRTC address means the browser found no route to advertise. Check browser permissions, reload and generate a fresh offer. Never reuse a previous answer.
+- If the direct connection fails, verify that the Wi-Fi network permits devices to communicate. The six-digit room service does not relay file bytes.
+- After Accept, note the last progress percentage and which device stopped. If the sender lacks a receipt, check the receiver for a saved or pending download before restarting.
 
 ## Checks
 
