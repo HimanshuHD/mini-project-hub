@@ -23,9 +23,14 @@ class Peer {
   createDataChannel() {
     return (this.channel = {});
   }
-  setLocalDescription() {}
+  setLocalDescription() {
+    this.localDescription = {
+      type: this.channel?.receiver ? "answer" : "offer",
+      sdp: "v=0",
+    };
+  }
   setRemoteDescription() {
-    this.ondatachannel({ channel: (this.channel = {}) });
+    this.ondatachannel({ channel: (this.channel = { receiver: true }) });
   }
   close() {}
 }
@@ -65,7 +70,13 @@ await a.run("start")("b", [
   new File([input], "file.bin"),
   new File([], "empty"),
 ]);
-await b.run("start")("a", null, {});
+assert.equal(JSON.parse(a.run("$('out').value")).type, "offer");
+b.run("$('input').value='invalid'; $('input').oninput()");
+await b.run("$('apply').onclick()");
+assert.match(b.run("$('hint').textContent"), /Invalid code/);
+b.run("$('input')").value = a.run("$('out').value");
+await b.run("$('apply').onclick()");
+assert.equal(JSON.parse(b.run("$('out').value")).type, "answer");
 const x = a.run("active.pc.channel"),
   y = b.run("active.pc.channel");
 x.send = (data) => queueMicrotask(() => y.onmessage({ data }));

@@ -2,21 +2,22 @@
 <title>Nearby • Wi-Fi sharing</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#182541;font:16px/1.5 system-ui}main{max-width:870px;margin:auto;padding:24px 16px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-size:23px;font-weight:750;margin-bottom:26px}small,p,summary{font-size:14px;color:#55627a}small{background:#e0f3ec;color:#11644b;border-radius:22px;padding:7px 14px}section,article{background:white;padding:22px;border-radius:20px;border:1px solid #dee3ee;margin:14px 0;overflow-wrap:anywhere}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(26px,5vw,38px);letter-spacing:-1.2px}h2{font-size:18px}button,input,a{font:inherit;padding:11px 15px;border-radius:12px;background:#edf0f8;color:#263451;border:1px solid transparent;max-width:100%}button,a,summary{cursor:pointer;font-weight:600}button:hover,a:hover{border-color:#5162ed}button:disabled{opacity:.5;cursor:default}.primary,a,.chosen{background:#4353d9;color:white}#drop{background:#eef0ff;border:2px dashed #adb7f5;text-align:center;padding:26px 10px;border-radius:16px;margin:16px 0}#devices{display:flex;gap:8px;flex-wrap:wrap}progress{width:100%;accent-color:#4353d9;height:16px}article button,a{display:inline-block;margin:6px 6px 0 0}#link{width:100%;font-size:13px}#notice{color:#a33818}summary{padding:8px 0}label{font-size:14px}#history{margin-top:24px}
-textarea{display:block;width:100%;border:1px solid #bbc4d9;border-radius:10px;padding:10px;margin:8px 0}#manual button{margin-bottom:12px}</style>
+[hidden]{display:none!important}.code{display:flex;align-items:stretch;margin:6px 0 12px;border-radius:12px;border:1px solid #cbd1e1;overflow:hidden}.code input{min-width:0;flex:1;border:0;border-radius:0;background:white;font-size:16px}.code button{display:grid;place-items:center;border-radius:0;color:#4353d9;min-width:48px}.code:focus-within{outline:2px solid #4353d9}#outWrap{margin-top:14px}#hint,#linkHint{margin:10px 0;color:#303f99}#manual label{font-weight:600}#invite{max-width:100%;width:100%}#addresses{max-width:100%;padding:8px}</style>
 <main><header><span style="color:#4353d9">◉ &nbsp;Nearby</span><small id=status role=status>Connecting…</small></header>
 <h1>Share over Wi-Fi</h1><p>Keep both tabs open until the transfer finishes.</p>
-<section><div class=row><label>This device &nbsp; <input id=nick maxlength=24 size=17></label><details id="invite"><summary>+ Connect a device</summary><p>Open this private link on the same Wi-Fi. If using localhost, use the Wi-Fi address printed in the terminal instead.</p><input readonly id=link aria-label="Room link" onclick="this.select()"></details></div></section>
+<section><div class=row><label>This device &nbsp; <input id=nick maxlength=24 size=17></label><details id="invite"><summary>+ Connect a device</summary><p>Open the complete private Wi-Fi link on the other device. Keep the part after #. No pairing code is needed.</p><select id="addresses" aria-label="Network address" hidden></select><div id="linkWrap" hidden><label for="link" id="linkLabel">Room link</label>
+<div class="code"><input id="link" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" readonly onclick="this.select()"><button id="copylink" title="Copy Room link" aria-label="Copy Room link" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></svg></button></div></div><p id="linkHint" role="status"></p></details></div></section>
 <section id="manual" hidden>
-<h2>Pair without a server</h2>
-<p>Sender: add files and press Send files. Share the offer below privately with the receiver. Receiver: paste the offer and press Apply. Send the resulting answer back for the sender to apply. Repeat for each batch.</p>
-<label>Your code<textarea id="out" readonly rows="3" onclick="this.select()"></textarea></label>
-<button id="copy">Copy code</button>
-<label>Code from the other device<textarea id="input" rows="3"></textarea></label>
-<button id="apply">Apply code</button>
+<h2>Pair two browsers</h2>
+<p><strong>Sending?</strong> Add files below and press Send files to generate an offer. Copy it privately to the receiver.</p>
+<p><strong>Receiving?</strong> Paste the offer here and press Apply code. Copy the generated answer back to the sender to apply here.</p>
+<div id="inputWrap" ><label for="input" id="inputLabel">Code from the other device</label>
+<div class="code"><input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type or paste the full code"><button id="copyinput" title="Copy Code from the other device" aria-label="Copy Code from the other device" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></svg></button></div></div><button id="apply" class="primary" disabled>Apply code</button><div id="outWrap" hidden><label for="out" id="outLabel">Your generated code</label>
+<div class="code"><input id="out" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" readonly onclick="this.select()"><button id="copyout" title="Copy Your generated code" aria-label="Copy Your generated code" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></svg></button></div></div>
 <p id="hint" role="status"></p>
 <p>For automatic discovery, run node server.mjs on one computer and open its printed Wi-Fi link on all devices.</p>
 </section><section id="picker"><h2 id=count>1 &nbsp; Ready to share</h2><div id=devices></div></section>
-<section><h2>2 &nbsp; Choose files</h2><div id=drop><button id=pick>＋ Add files</button><input type=file multiple hidden id=files><p style="margin:10px 0 0">or drop here · up to 256 MiB per batch</p></div>
+<section><h2>Choose files</h2><div id=drop><button id=pick>＋ Add files</button><input type=file multiple hidden id=files><p style="margin:10px 0 0">or drop here · up to 256 MiB per batch</p></div>
 <div id=list></div><div class=row><span id=total></span><button class=primary disabled id=send>Send files ↗</button></div><p id=notice role=alert></p></section>
 <section id="observations" hidden>
 <details id="panel"><summary>Network devices · Host only</summary>
@@ -29,11 +30,41 @@ textarea{display:block;width:100%;border:1px solid #bbc4d9;border-radius:10px;pa
 const $=id=>document.getElementById(id)
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
 const id=random(),key=/^#[a-f0-9]{36}$/.test(location.hash)?location.hash.slice(1):'',limit=256*1024**2
+window.onhashchange=()=>{if(location.hash.slice(1)!==key)location.reload()}
 let peers=[],selected='',queue=[],active=null,online=false
 $('nick').value=(/Android|iPhone/.test(navigator.userAgent)?'Phone':'Computer')
 try{ $('nick').value=localStorage.nearbyNick||$('nick').value }catch{}
 $('nick').onchange=()=>{try{localStorage.nearbyNick=$('nick').value}catch{}}
-$('link').value=location.href
+function setCode(id,value){
+ $(id).value=value
+ $('copy'+id).disabled=!value.trim()
+ if(id==='input')$('apply').disabled=!value.trim()
+ else $(id+'Wrap').hidden=!value
+}
+for(const id of ['input','out','link']){
+ $('copy'+id).onclick=async()=>{
+   const field=$(id), feedback=$(id==='link'?'linkHint':'hint')
+   if(!field.value)return
+   field.focus();field.select()
+   let ok=false
+   try{await navigator.clipboard.writeText(field.value);ok=true}
+   catch{try{ok=document.execCommand('copy')}catch{}}
+   feedback.textContent=ok?(id==='link'?'Room link copied.':id==='out'?'Copied. Send it privately to the other device.':'Incoming code copied.'):'Text selected. Use your device’s Copy action.'
+ }
+}
+let lastLinks=''
+function roomLinks(host,links=[]){
+ const choices=host?links:[location.href]
+ if(JSON.stringify(choices)===lastLinks)return
+ lastLinks=JSON.stringify(choices)
+ const select=$('addresses')
+ select.replaceChildren()
+ for(const url of choices)el(select,'option',new URL(url).hostname).value=url
+ select.hidden=choices.length<2
+ select.onchange=()=>setCode('link',select.value)
+ setCode('link',choices[0]||'')
+ $('linkHint').textContent=!choices.length?'No Wi-Fi address detected. Replace 127.0.0.1 in the host link with this computer’s Wi-Fi IPv4 address.':choices.length>1?'Choose the address matching your Wi-Fi adapter.':''
+}
 const name=()=>($('nick').value.trim()||'Device')+' · '+id.slice(0,4)
 const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB'
 const sum=q=>q.reduce((a,f)=>a+f.size,0)
@@ -96,7 +127,8 @@ $('panel').ontoggle=()=>{
 }
 async function poll(){
  try{
- const {devices,messages,host}=await api()
+ const {devices,messages,host,links}=await api()
+ roomLinks(host,links)
  $('observations').hidden=!host
  const changed=!online||JSON.stringify(devices)!==JSON.stringify(peers)
  peers=devices;online=true;$('status').textContent='● Online · '+peers.length+' nearby'
@@ -121,26 +153,37 @@ else {
  $('invite').hidden=$('picker').hidden=true
  $('manual').hidden=false
  $('status').textContent='Manual pairing'
- $('copy').onclick=async()=>{
-   $('out').select()
-   try{await navigator.clipboard.writeText($('out').value);$('hint').textContent='Code copied'}
-   catch{$('hint').textContent='Use Copy on the selected text.'}
+ $('input').oninput=()=>{
+   const empty=!$('input').value.trim()
+   $('copyinput').disabled=$('apply').disabled=empty
+   $('hint').textContent=''
  }
+ $('input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('apply').click()}
  $('apply').onclick=async()=>{
+   $('apply').disabled=true
    try{
      const desc=JSON.parse($('input').value.trim())
-     if(typeof desc.sdp!=='string'||desc.sdp.length>64000)throw Error()
+     if(typeof desc.sdp!=='string'||!desc.sdp.startsWith('v=0')||desc.sdp.length>64000)throw Error()
+     if(desc.type==='offer'&&active){$('hint').textContent='An offer is already active. Paste the receiver’s answer or cancel the transfer first.';return}
+     if(desc.type==='answer'&&!active){$('hint').textContent='Generate an offer with Send files before applying an answer.';return}
      if(desc.type==='offer'&&!active)await start('manual',null,desc)
      else if(desc.type==='answer'&&active?.pc.signalingState==='have-local-offer'){
        await active.pc.setRemoteDescription(desc)
        $('hint').textContent='Answer applied. Connecting…'
      }else throw Error()
-     $('input').value=''
-   }catch{$('hint').textContent='Check the code and pairing order.'}
+     setCode('input','')
+   }catch{$('hint').textContent='Invalid code. Copy the entire generated offer or answer, including the braces.'}finally{$('apply').disabled=!$('input').value.trim()}
  }
 }
 $('send').onclick=()=>{const batch=queue;queue=[];start(selected,batch)}
 async function start(peer,batch,offer){
+ if(typeof RTCPeerConnection==='undefined'){
+   if(batch)queue=batch
+   $('notice').textContent='WebRTC is unavailable. Open Nearby in a supported browser.'
+   render();return
+ }
+ if(!key&&batch)setCode('input','')
+ if(!key)$('hint').textContent=batch?'Generating offer…':'Generating answer…'
  const pc=new RTCPeerConnection({iceServers:[]})
  const card=document.createElement('article');$('empty').hidden=true;$('history').after(card)
  const who=peers.find(p=>p.id===peer)?.name||'Device'
@@ -149,10 +192,11 @@ async function start(peer,batch,offer){
  bar.max=1;bar.value=0
  let ch,meta=batch?.map(({name,size})=>({name,size})),index=0,bytes=0,parts=[],received=[],since,done=false,accepted=false,timer
  const fail=()=>finish('Connection interrupted. Check Wi-Fi and retry.')
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')fail()}
  function timeout(ms=45000){clearTimeout(timer);timer=setTimeout(fail,ms)}
  function finish(message,success=false){
  if(done)return
- if(!key){$('out').value='';$('hint').textContent=message}
+ if(!key){setCode('out','');$('hint').textContent=message}
  done=true;clearTimeout(timer);active=null;info.textContent=message;controls.replaceChildren()
  if(!success&&batch)el(controls,'button','Retry',()=>{if(!active&&online){controls.replaceChildren();start(peer,batch)}})
  if(!success||batch)pc.close()
@@ -185,7 +229,7 @@ async function start(peer,batch,offer){
  function bind(channel){
  ch=channel;ch.binaryType='arraybuffer';ch.bufferedAmountLowThreshold=524288
  ch.onclose=fail;ch.onerror=fail
- ch.onopen=()=>{timeout(120000);if(batch){info.textContent='Waiting for approval · '+size(sum(meta));ch.send(JSON.stringify(meta))}}
+ ch.onopen=()=>{if(!key){setCode('out','');$('hint').textContent='Connected. Check Transfers below.'}timeout(120000);if(batch){info.textContent='Waiting for approval · '+size(sum(meta));ch.send(JSON.stringify(meta))}}
  ch.onmessage=({data})=>{
  if(done)return
  try{
@@ -230,11 +274,15 @@ async function start(peer,batch,offer){
  else{pc.ondatachannel=e=>bind(e.channel);await pc.setRemoteDescription(offer)}
  await pc.setLocalDescription()
  if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{pc.onicecandidate=e=>{if(!e.candidate)resolve()};setTimeout(resolve,4000)})
- if(!done&&!key){
-   $('out').value=JSON.stringify(pc.localDescription)
+ if(!done&&pc.localDescription?.sdp&&!pc.localDescription.sdp.includes('a=candidate:')){
+   info.textContent='No local WebRTC address found. Check network permissions and Wi-Fi.'
+ }
+ if(!done&&!key&&ch?.readyState!=='open'){
+   $('outLabel').textContent=batch?'Your generated offer':'Your generated answer'
+   setCode('out',JSON.stringify(pc.localDescription)||'')
    $('hint').textContent=batch?'Offer ready. Send it privately and apply the answer here.':'Answer ready. Send it back to the sender.'
    $('manual').scrollIntoView({behavior:'smooth'})
- }else if(!done)await api({to:peer,data:{[batch?'offer':'answer']:pc.localDescription}})
+ }else if(!done&&key)await api({to:peer,data:{[batch?'offer':'answer']:pc.localDescription}})
  }catch{fail()}
 }
 render()

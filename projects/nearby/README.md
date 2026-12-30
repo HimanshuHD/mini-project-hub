@@ -7,13 +7,13 @@ Nearby is discovered from project.json. No import or build is needed. Open the c
  
 ## Browser only
 
-Open index.html in a WebRTC-capable browser on each device, or open Nearby from the Hub on both. No installation or build required. Choose files and press Send files. Copy the full offer to the receiver through a private channel. The receiver pastes it and clicks Apply code, then returns the generated answer. Apply the answer on the sender and accept the request on the receiver. Codes contain connection details. Repeat for each batch. If a mobile file viewer blocks scripts, use the hosted Hub page or the server below.
+Open index.html in a WebRTC-capable browser on each device, or open Nearby from the Hub on both. No installation or build required. The dashboard thumbnail is non-interactive. Use Open tab. The first field accepts the other device’s full code, not a PIN. Choose files and press Send files to generate your own read-only offer. Use the icon at the right end of a field to copy it. Copy the full offer to the receiver through a private channel. The receiver pastes it and clicks Apply code, then returns the generated answer. Apply the answer on the sender and accept the request on the receiver. Codes contain connection details. Repeat for each batch. If a mobile file viewer blocks scripts, use the hosted Hub page or the server below.
 
 ## Automatic discovery
 
 Use a trusted private Wi-Fi network. Run Node 22+ on one laptop. No npm install.
 Double-click Start.cmd on Windows or run node server.mjs in this directory.
-Keep the terminal open. On the host open the printed 127.0.0.1 link. On other devices open the printed Wi-Fi IPv4 link with the same # portion. Choose the address matching the host Wi-Fi adapter. Do not share the loopback address. Allow private-network access if prompted. Stop with Ctrl+C. A restart creates a new link.
+Keep the terminal open. On the host open the printed 127.0.0.1 link. Use Connect a device to copy a Wi-Fi link, or use the terminal. On other devices open the printed Wi-Fi IPv4 link with the same # portion. Choose the address matching the host Wi-Fi adapter. Do not share the loopback address. Allow private-network access if prompted. Stop with Ctrl+C. A restart creates a new link.
 
 Each open tab is a participant. Compare the four-character suffix before sending. The list updates about every second and removes inactive tabs after about 12–14 seconds. Pick a participant, add files, send, then accept and save each download on the receiving device. Dismiss after saving. Refresh loses unsaved files and history.
 
