@@ -9,7 +9,7 @@ on:
         default: issue
         required: true
       project:
-        description: Project mode only. Folder name such as build-and-run
+        description: Project mode only. Folder with ISSUES.md such as build-and-run
         type: string
       parent:
         description: Parent number for issue or single mode. Leave blank for project and plan

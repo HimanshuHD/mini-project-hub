@@ -134,15 +134,16 @@ const detailed = { source: "project", project: "build-and-run", parent: "" };
 test("project mode previews full briefs and sends them unchanged under the existing parent", async () => {
   const f = fixture();
   const rows = await f.run(detailed);
-  assert.equal(rows.length, 25);
-  assert.deepEqual(
-    rows[0].item.children.map((p) => p.children.length),
-    [6, 8, 7],
+  const groups = rows[0].item.children;
+  assert.ok(groups.length > 0);
+  assert.equal(
+    rows.length,
+    1 + groups.reduce((sum, group) => sum + 1 + group.children.length, 0),
   );
   assert.equal(f.writes.length, 0);
   await f.run({ ...detailed, apply: true });
-  assert.equal(f.issues.length, 25);
-  assert.equal(f.parents.size, 24);
+  assert.equal(f.issues.length, rows.length);
+  assert.equal(f.parents.size, rows.length - 1);
   assert.equal(f.issues[0].body, body);
   for (const row of rows.slice(1)) {
     const created = f.issues.find((i) => i.title === row.item.title);
@@ -171,20 +172,24 @@ test("phase-only and legacy checklist runs share the same issue identities", asy
     )
     .join("\n");
   await f.run({ apply: true, phases_only: true });
+  const expected =
+    1 +
+    root.children.length +
+    root.children.find((p) => p.key === "phase-1").children.length;
   const original = f.issues[1].body;
   await f.run({ ...detailed, phase: "1", apply: true });
-  assert.equal(f.issues.length, 10);
+  assert.equal(f.issues.length, expected);
   assert.equal(f.issues[1].body, original);
   await f.run({ apply: true, phase: "1" });
-  assert.equal(f.issues.length, 10);
+  assert.equal(f.issues.length, expected);
   const preview = await f.run({ ...detailed, phases_only: true });
-  assert.equal(preview.length, 4);
+  assert.equal(preview.length, root.children.length + 1);
 });
 test("rejects unsafe project names and mixed modes before writes", async () => {
   const f = fixture();
   for (const input of [
     { project: "../demo" },
-    { phase: "4" },
+    { phase: "0" },
     { parent: "22" },
     { child: "new" },
     { plan: "example" },
@@ -199,23 +204,37 @@ import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { projectPlan } from "../scripts/project-issues.js";
-test("new parent templates, optional references and malformed task bodies", async (t) => {
+test("single plan preserves fenced headings, rejects bad IDs and reuses reordered, renamed tasks", async (t) => {
   const base = await mkdtemp(join(tmpdir(), "briefs-"));
   t.after(() => rm(base, { recursive: true, force: true }));
-  const dir = join(base, "demo/issues");
-  await mkdir(join(dir, "phase-2"), { recursive: true });
-  await writeFile(join(dir, "parent.md"), "# Demo\n\nA full parent body.");
+  await mkdir(join(base, "demo"));
+  const file = join(base, "demo", "ISSUES.md");
+  const start =
+    "# Demo\n<!-- id: D -->\nRoot body\n## Phase 2 — Demo\n<!-- id: P -->\nPhase body\n";
+  const first =
+    "### First\n<!-- id: A -->\n#### Goal\n~~~md\n### Literal\n~~~~\n";
+  const second = "### Second\n<!-- id: B -->\nCheck this\n";
+  const load = () => projectPlan("demo", "", false, base);
+  await writeFile(file, start + first + second);
+  const f = fixture(),
+    run = () => sync({ apply: true }, f.api, () => {}, load);
+  await run();
+  assert.equal(f.issues.length, 5);
+  assert.ok(f.issues[3].body.endsWith("## Goal\n~~~md\n### Literal\n~~~~"));
+  const count = f.writes.length;
+  await writeFile(file, start + second + first.replace("First", "Updated"));
+  await run();
+  assert.equal(f.writes.length, count);
+  await writeFile(file, start + first + second.replace("id: B", "id: A"));
+  await assert.rejects(load, /metadata/);
+  await writeFile(file, start + "### Missing ID\nDetails");
+  await assert.rejects(load, /Missing ID/);
+  await writeFile(file, start + first + "### Empty\n<!-- id: C -->");
+  await assert.rejects(load, /invalid title/);
   await writeFile(
-    join(dir, "phase-2/phase.md"),
-    "# Second phase\n<!-- issue: 123 -->\n\nKeep original.",
+    file,
+    start +
+      first.replace("<!-- id: A -->", "<!-- id: A -->\n<!-- issue: 123 -->"),
   );
-  const path = join(dir, "phase-2/task.md");
-  await writeFile(path, "# Task\n");
-  await assert.rejects(projectPlan("demo", "", false, base), /Invalid title/);
-  await writeFile(path, "# Task\n\n## Goal\n\n- [ ] Test");
-  const root = await projectPlan("demo", "", false, base);
-  assert.equal(root.number, undefined);
-  assert.equal(root.body, "A full parent body.");
-  assert.equal(root.children[0].number, 123);
-  assert.equal(root.children[0].children[0].body, "## Goal\n\n- [ ] Test");
+  assert.equal((await load()).children[0].children[0].number, 123);
 });

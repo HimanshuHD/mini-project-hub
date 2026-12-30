@@ -113,7 +113,7 @@ export async function planFor(input, lookup, read = readFile) {
   };
 }
 
-export async function sync(input, api, report) {
+export async function sync(input, api, report, loadPlan = planFor) {
   const issues = [];
   for (let page = 1; ; page++) {
     const batch = await api("?state=all&per_page=100&page=" + page);
@@ -126,7 +126,7 @@ export async function sync(input, api, report) {
       throw Error("Issue #" + id + " is missing or is a pull request");
     return issue;
   }
-  const root = await planFor(input, lookup);
+  const root = await loadPlan(input, lookup);
   const used = new Set(),
     keys = new Set(),
     rows = [];
@@ -139,14 +139,13 @@ export async function sync(input, api, report) {
     const marker = "<!-- mini-hub-tree:" + key + " -->";
     if (keys.has(key)) throw Error("Duplicate sibling title or key");
     keys.add(key);
-    // Keep the original title-based marker for compatibility and a path marker for title edits.
-    const fileMarker = item.path
-      ? "<!-- mini-hub-tree:file-" + digest(item.path) + " -->"
+    // Keep the original title-based marker for compatibility and a stable ID for title and order edits.
+    const idMarker = item.identity
+      ? "<!-- mini-hub-tree:id-" + digest(item.identity) + " -->"
       : null;
     const matches = issues.filter(
       (i) =>
-        i.body?.includes(marker) ||
-        (fileMarker && i.body?.includes(fileMarker)),
+        i.body?.includes(marker) || (idMarker && i.body?.includes(idMarker)),
     );
     if (matches.length > 1)
       throw Error("Duplicate automation markers. Inspect the affected issues.");
@@ -193,7 +192,7 @@ export async function sync(input, api, report) {
     }
     if (parent?.issue?.state === "closed" && attach)
       throw Error("Cannot add to closed parent #" + parent.issue.number);
-    const row = { key, fileMarker, marker, item, parent, depth, issue, attach };
+    const row = { key, idMarker, marker, item, parent, depth, issue, attach };
     rows.push(row);
     for (const sub of item.children) await resolve(sub, row, depth + 1);
   }
@@ -221,7 +220,7 @@ export async function sync(input, api, report) {
     if (input.apply === true) {
       if (!row.issue) {
         const body = item.body
-          ? [marker, row.fileMarker, "", item.body].join("\n")
+          ? [marker, row.idMarker, "", item.body].join("\n")
           : [
               marker,
               "",

@@ -21,4 +21,4 @@ Build and Run is tagged Required. Use + for external imports or Add to Mini Hub 
 
 Issue #16 moves Build and Run to the dedicated ?preview=build-and-run page. Keep + in the Hub. The runner reports browser operations through an optional build service callback. Verify the divider, startup failures and the passing preview handoff on Pages after merge.
 
-Issue #23 adds a manual native sub-issue workflow. For #22, select project mode with build-and-run to use the full briefs under projects/build-and-run/issues/. Preview before applying. Existing issue bodies are preserved. See .github/issue-plans/README.md for phase selection, preview and retry guidance.
+Issue #23 adds a manual native sub-issue workflow. For #22, select project mode with build-and-run to use the full briefs in `projects/build-and-run/ISSUES.md`. Preview before applying. Existing issue bodies are preserved. See .github/issue-plans/README.md for phase selection, preview and retry guidance.
