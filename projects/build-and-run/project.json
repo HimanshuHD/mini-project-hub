@@ -34,6 +34,7 @@
     "src/services/checks.js",
     "src/services/compiler.js",
     "src/services/db.js",
+    "src/services/projectAnalyzer.js",
     "src/stores/workspace.js",
     "src/utils/files.js",
     "src/utils/layout.js",

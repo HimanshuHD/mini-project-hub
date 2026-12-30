@@ -1,3 +1,4 @@
+import { analyzeProject } from "../projects/build-and-run/src/services/projectAnalyzer.js";
 import { buildAndTest } from "../projects/build-and-run/src/services/buildService.js";
 import { withManifest, entryDetails } from "./checkout.js";
 import {
@@ -35,19 +36,15 @@ export function atRoot(files, prefix) {
   );
 }
 export function suggestions(files, fallback) {
-  let pkg = {},
-    warning = "";
-  if (files["package.json"]) {
-    try {
-      const value = decode(files["package.json"]);
-      if (!value || typeof value !== "object" || Array.isArray(value))
-        throw Error();
-      pkg = value;
-    } catch {
-      warning =
-        "Invalid package.json. Enter details manually and repair the source before building.";
-    }
-  }
+  const analysis = analyzeProject(files);
+  const pkg = {
+    ...analysis.packageMetadata,
+    scripts: analysis.scripts,
+    keywords: analysis.keywords,
+  };
+  const warning = analysis.ambiguities.includes("Invalid package.json")
+    ? "Invalid package.json. Enter details manually and repair the source before building."
+    : "";
   const str = (v) => (typeof v === "string" ? v : "");
   const entry = entryDetails(files);
   const packageName = str(pkg.name).split("/").pop();
@@ -73,7 +70,7 @@ export function suggestions(files, fallback) {
     icon: "",
   };
   const raw = files["project.json"];
-  if (!raw) return { fields, warning };
+  if (!raw) return { fields, warning, analysis };
   let m;
   try {
     m = decode(raw);
@@ -99,6 +96,7 @@ export function suggestions(files, fallback) {
     );
   return {
     existing: m,
+    analysis,
     fields: {
       ...fields,
       title: m.title,

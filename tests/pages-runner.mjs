@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { unzipSync } from "fflate";
+import { analyzeProject } from "../projects/build-and-run/src/services/projectAnalyzer.js";
+import { readZip } from "../projects/build-and-run/src/utils/files.js";
 import { discover } from "../server/catalog.js";
 
 const catalog = JSON.parse(await readFile("dist/projects.json", "utf8"));
@@ -23,6 +25,7 @@ for (const entry of [
   "package-lock.json",
   "vite.config.js",
   "src/main.js",
+  "src/services/projectAnalyzer.js",
   "tests/runner.test.js",
 ])
   assert.ok(sourceFiles[entry], entry);
@@ -68,3 +71,21 @@ for (const ref of refs) {
 console.log(
   "Required runner source/build ZIPs, nested asset URLs and catalog verified.",
 );
+
+// Exercise the real reviewed catalog source archives through the same analyzer.
+for (const [id, candidate] of [
+  ["solar", "lightweight-browser"],
+  ["orbit", "lightweight-browser"],
+  ["focus", "lightweight-browser"],
+  ["nearby", "host-review"],
+]) {
+  const files = readZip(await readFile("dist/" + id + ".zip"));
+  const report = analyzeProject(files);
+  assert.equal(report.previewCandidate, candidate, id);
+  assert.equal(report.launchPolicy, "not-selected");
+  if (id === "nearby") {
+    assert.equal(report.publishingRuntime.declared, "static");
+    assert.ok(report.requiredCapabilities.includes("host-review"));
+  }
+}
+console.log("Reviewed consumer archives passed shared capability analysis.");

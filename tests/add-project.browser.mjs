@@ -69,13 +69,11 @@ try {
     await form.getByLabel("Destination folder name").inputValue(),
     "orbit-map",
   );
-  await zone
-    .locator("input[multiple]:not([webkitdirectory])")
-    .setInputFiles({
-      name: "index.html",
-      mimeType: "text/html",
-      buffer: Buffer.from("<title>Plain page</title>"),
-    });
+  await zone.locator("input[multiple]:not([webkitdirectory])").setInputFiles({
+    name: "index.html",
+    mimeType: "text/html",
+    buffer: Buffer.from("<title>Plain page</title>"),
+  });
   await form.getByText("Detected runtime · Static HTML").waitFor();
   await button(form, "Cancel").click();
   await button(page, "Add project").click();
@@ -140,6 +138,11 @@ try {
   await button(runner, "Build and test").click();
   await runner.getByRole("status").waitFor();
   await runner.getByText("Preview ready", { exact: true }).waitFor();
+  await runner
+    .getByText(
+      /Preview candidate: lightweight-browser; capabilities: browser-html, declared-tests/,
+    )
+    .waitFor();
   const divider = runner.getByRole("separator");
   await divider.press("Home");
   assert.equal(await divider.getAttribute("aria-valuenow"), "300");

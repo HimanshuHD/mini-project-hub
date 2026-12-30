@@ -177,3 +177,159 @@ test("workspace store is scoped to each standalone app and preserves binary sour
   first.loading = false;
   assert.equal(first.working, false);
 });
+
+import { analyzeProject } from "../src/services/projectAnalyzer.js";
+import { readZip } from "../src/utils/files.js";
+
+const bytes = (source) =>
+  Object.fromEntries(
+    Object.entries(source).map(([path, value]) => [
+      path,
+      strToU8(typeof value === "string" ? value : JSON.stringify(value)),
+    ]),
+  );
+
+test("project analysis is deterministic across file order and source ZIP versus byte map", () => {
+  const fixtures = [
+    {
+      name: "static",
+      source: { "index.html": "<h1>Hello</h1>" },
+      root: "",
+      candidate: "lightweight-browser",
+      capabilities: ["browser-html"],
+    },
+    {
+      name: "wrapped Vue",
+      source: {
+        "app/index.html": '<script type="module" src="/src/main.js"></script>',
+        "app/src/main.js":
+          'import {createApp} from "vue"; import {createPinia} from "pinia";',
+        "app/package.json": {
+          dependencies: { vue: "3", pinia: "3" },
+          devDependencies: { vite: "7", "@vitejs/plugin-vue": "6" },
+          scripts: { build: "vite build", dev: "vite", test: "node --test" },
+        },
+        "app/package-lock.json": "{}",
+      },
+      root: "app/",
+      candidate: "lightweight-browser",
+      capabilities: ["browser-html", "declared-tests"],
+    },
+    {
+      name: "arbitrary npm",
+      source: {
+        "index.html": "<h1>React</h1>",
+        "src/main.jsx": 'import React from "react";',
+        "package.json": {
+          dependencies: { react: "19" },
+          scripts: { build: "echo NEVER_EXECUTE && exit 9" },
+        },
+        "yarn.lock": "",
+      },
+      root: "",
+      candidate: "npm-or-host-review",
+      capabilities: ["browser-html", "npm-dependencies", "script-review"],
+    },
+    {
+      name: "native and LAN",
+      source: {
+        "package.json": {
+          dependencies: { "better-sqlite3": "12" },
+          scripts: { start: "node server.mjs" },
+        },
+        "server.mjs": 'import net from "node:net";',
+        "binding.gyp": "{}",
+      },
+      root: "",
+      candidate: "host-review",
+      capabilities: [
+        "host-review",
+        "native-host",
+        "node-api",
+        "npm-dependencies",
+        "script-review",
+      ],
+    },
+    {
+      name: "multiple roots",
+      source: { "a/index.html": "", "b/package.json": {} },
+      root: null,
+      candidate: "review",
+      capabilities: [],
+    },
+    {
+      name: "workspace",
+      source: {
+        "package.json": { workspaces: ["packages/*"] },
+        "packages/a/package.json": {},
+        "packages/a/index.html": "",
+      },
+      root: "",
+      candidate: "review",
+      capabilities: ["workspace"],
+    },
+    {
+      name: "conflicting locks",
+      source: {
+        "index.html": "",
+        "package.json": { packageManager: "pnpm@10" },
+        "package-lock.json": "{}",
+        "yarn.lock": "",
+      },
+      root: "",
+      candidate: "review",
+      capabilities: ["browser-html"],
+    },
+    {
+      name: "malformed manifest",
+      source: { "index.html": "", "package.json": "null" },
+      root: "",
+      candidate: "review",
+      capabilities: ["browser-html"],
+    },
+  ];
+  for (const f of fixtures) {
+    const files = bytes(f.source);
+    const report = analyzeProject(files);
+    assert.equal(report.root, f.root, f.name);
+    assert.equal(report.previewCandidate, f.candidate, f.name);
+    assert.deepEqual(report.requiredCapabilities, f.capabilities, f.name);
+    assert.deepEqual(
+      analyzeProject(Object.fromEntries(Object.entries(files).reverse())),
+      report,
+      f.name,
+    );
+    assert.deepEqual(analyzeProject(readZip(zipSync(files))), report, f.name);
+    assert.equal(report.launchPolicy, "not-selected");
+  }
+});
+test("analysis preserves publishing runtime separately and only inventories requested scripts", async () => {
+  const files = bytes({
+    "index.html": '<script type="module"></script>',
+    "project.json": { runtime: "static" },
+    "package.json": {
+      name: "demo",
+      scripts: { test: "throw new Error('never run')" },
+    },
+    "package-lock.json": "{}",
+  });
+  const inspected = analyzeProject(files);
+  assert.deepEqual(inspected.publishingRuntime, {
+    declared: "static",
+    inferred: "vite",
+  });
+  assert.equal(inspected.packageManager, "npm");
+  assert.equal(inspected.scripts.test, "throw new Error('never run')");
+  assert.ok(
+    inspected.evidence.some(
+      (e) => e.code === "scripts" && e.path === "package.json",
+    ),
+  );
+  const result = await buildAndTest(
+    files,
+    async () => "<h1>OK</h1>",
+    async () => {},
+  );
+  assert.equal(result.staged, true);
+  assert.deepEqual(result.analysis, inspected);
+});

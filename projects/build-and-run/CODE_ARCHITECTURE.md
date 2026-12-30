@@ -21,6 +21,7 @@ The runner is a standalone Vue project. All relative links below work from an ex
 | [useSplitPane.js](src/composables/useSplitPane.js), [useHubBridge.js](src/composables/useHubBridge.js) | Resize lifecycle and parent/preview communication | Remove listeners and observers on unmount; never give consumer frame the host port |
 | [layout.js](src/utils/layout.js) | Split dimensions and narrow layout | Minimums of 300 and 360 px plus a 14 px divider |
 | [files.js](src/utils/files.js) | Filter, unpack and repackage files | Accept a single entry root and reject unsafe paths |
+| [projectAnalyzer.js](src/services/projectAnalyzer.js) | Inventory normalized source root, HTML entries, package declarations, lockfiles and capability evidence | Pure deterministic report; never execute source or choose publication/launch policy |
 | [buildService.js](src/services/buildService.js) | Share build and startup checks | Keep the optional progress callback so the Hub form can call it independently |
 | [compiler.js](src/services/compiler.js) | Prepare index.html, inline resources and initialize WebAssembly | Load compiler resources on demand |
 | [bundle.js](src/services/bundle.js) | Resolve virtual paths, transform Vue components and bundle modules | Report the failing import or file |
@@ -38,7 +39,7 @@ sequenceDiagram
     participant C as Compiler
     participant T as Startup probe
     UI->>S: Validated file map and optional reporter
-    S->>S: Detect declared npm tests
+    S->>S: Analyze source; detect declared npm tests
     S->>C: Compile selected files
     C-->>UI: Stage and module events when subscribed
     C-->>S: HTML or build error
@@ -55,7 +56,7 @@ sequenceDiagram
     end
 ```
 
-The current API is `buildAndTest(files, compile, probe, report)`. Tests can inject a compiler and probe. The result is `{ html, staged }`. The staged flag signals a package test obligation. It does not mean that a checkout has already been written.
+The current API is `buildAndTest(files, compile, probe, report)`. Tests can inject a compiler and probe. The result is `{ html, staged, analysis }`. The analysis is also used by the Hub metadata suggestions; it is a read-only inventory, not an engine assignment. The staged flag signals a package test obligation. It does not mean that a checkout has already been written.
 
 ### Hub integration
 
