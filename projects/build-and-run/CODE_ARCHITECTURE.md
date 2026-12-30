@@ -1,0 +1,125 @@
+# Build and Run · Code architecture
+
+[App decisions](ARCHITECTURE.md) · [Execution contracts](RUNTIME_ARCHITECTURE.md) · [Setup](README.md)
+
+## Current code map
+
+The runner is a standalone Vue project. All relative links below work from an extracted source ZIP. Hub paths are repository context and are deliberately excluded from the standalone dependency graph.
+
+| Module | Responsibility | Contract to preserve |
+| --- | --- | --- |
+| [main.js](src/main.js) and [style.css](src/style.css) | Mount the workspace and define pane styles | No Hub installation or router dependency |
+| [Runner.vue](src/runner/Runner.vue) | Selection, run state, live log, exports, retries and message port | Only explicit user action can transfer a freshly verified project |
+| [layout.js](src/runner/layout.js) | Split dimensions and narrow layout | Minimums of 300 and 360 px plus a 14 px divider |
+| [files.js](src/runner/files.js) | Filter, unpack and repackage files | Accept a single entry root and reject unsafe paths |
+| [buildService.js](src/runner/buildService.js) | Share build and startup checks | Keep the optional progress callback so the Hub form can call it independently |
+| [compiler.js](src/runner/compiler.js) | Prepare index.html, inline resources and initialize WebAssembly | Load compiler resources on demand |
+| [bundle.js](src/runner/bundle.js) | Resolve virtual paths, transform Vue components and bundle modules | Report the failing import or file |
+| [checks.js](src/runner/checks.js) | Inspect the test declaration and check sandbox startup | Pending npm tests remain separate from a browser pass |
+| [preview.js](src/runner/preview.js) | Instrument the running copy for console output | Keep the exported build free of injected logging |
+| [db.js](src/runner/db.js) | Store browser copies in IndexedDB | Retain existing data and never trust an old pass for new admission |
+| [project.json](project.json) | Stable ID, display fields, tags, ordering and export allowlist | Include every required source, test and document |
+
+## Current call flow
+
+```mermaid
+sequenceDiagram
+    participant UI as Runner or Hub form
+    participant S as Build service
+    participant C as Compiler
+    participant T as Startup probe
+    UI->>S: Validated file map and optional reporter
+    S->>S: Detect declared npm tests
+    S->>C: Compile selected files
+    C-->>UI: Stage and module events when subscribed
+    C-->>S: HTML or build error
+    alt Compilation succeeds
+        S->>T: Probe the compiled document
+        alt Startup succeeds
+            T-->>S: Pass
+            S-->>UI: HTML and pending test flag
+        else Error or timeout
+            T-->>UI: Rejected run
+        end
+    else Compilation fails
+        S-->>UI: Diagnostic and blocked admission
+    end
+```
+
+The current API is `buildAndTest(files, compile, probe, report)`. Tests can inject a compiler and probe. The result is `{ html, staged }`. The staged flag signals a package test obligation. It does not mean that a checkout has already been written.
+
+### Hub integration
+
+- Hub `src/App.vue` hosts the runner at `?preview=build-and-run` and owns the message channel. Preserve the active frame, port and origin checks. The previewed user app must never receive the Hub port.
+- Hub `src/AddProject.vue`, `src/SourceDrop.vue` and `src/importProject.js` own upload, runtime detection, metadata review and verification. The runner must not import these modules.
+- Hub `src/checkout.js` writes the reviewed file set or provides a folder ZIP. Hub `scripts/admit.js` handles trusted local admission. Hub `server/catalog.js` discovers manifests and `scripts/pages.js` generates the published gallery.
+- Keep the standalone runner's package and lockfile independent. Test both the Hub build context and the extracted package because dependency resolution can differ.
+
+## Technology choices
+
+| Concern | In use | Recommendation and reason |
+| --- | --- | --- |
+| UI | Vue 3, Composition API, JavaScript, CSS and Lucide | Keep Vue and CSS. Extract panels before introducing new UI dependencies |
+| Type contracts | JavaScript modules | Start with JSDoc unions for events and results. Consider incremental TypeScript for engine boundaries after the interface stabilizes |
+| State | Vue refs and computed values | One coordinator per active workspace. Pinia is currently provided to uploaded apps. Add a workspace store only if multiple views need shared state |
+| App build | Vite and the Vue plugin | Keep relative base paths and standalone lockfile builds |
+| Source transforms | esbuild-wasm and Vue compiler SFC | Keep the existing lightweight engine and isolate expensive transforms when profiling shows UI stalls |
+| Archives and assets | fflate and mrmime | Retain path and size checks across ZIP and folder paths |
+| Browser persistence | IndexedDB | Version schema changes, migrate old records, surface quota failures and offer deletion |
+| Console | Vue log rows with elapsed time | Keep structured events. Consider a terminal emulator only if interactive terminal support is approved |
+| npm runtime | Local admission for declared tests | Evaluate WebContainer API in phase 1. Keep provider imports behind a lazy adapter |
+| Host runtime | Hub local preview service and admission script | Assess a separately authorized companion. Existing services do not implement a general process API |
+| Testing | Node test runner, VM simulations and Hub Playwright integration | Add shared adapter tests and browser coverage for isolation, cancellation and mobile layouts |
+
+See [package.json](package.json) and [package-lock.json](package-lock.json) for exact installed dependencies.
+
+## Proposed folder structure
+
+Move one responsibility at a time. The following paths are proposed under the standalone project root. Keep the current entry point and compatibility exports until the Hub and source ZIP tests pass.
+
+| Proposed path | Contents and ownership |
+| --- | --- |
+| src/workspace/ | WorkspacePage.vue, ProjectToolbar.vue, ConsolePane.vue, PreviewPane.vue and SplitHandle.vue |
+| src/composables/ | useRunSession.js, useSplitPane.js and useSavedProjects.js for Vue bindings |
+| src/core/ | analyzeProject.js, planRun.js, coordinator.js, events.js and verification.js with no Vue imports |
+| src/engines/browser/ | Current HTML compiler, virtual file resolver and SFC bundler |
+| src/engines/webcontainer/ | Optional capability probe, mount, install, process and teardown adapter |
+| src/engines/local/ | Optional client for the paired companion. Keep privileged service code outside the browser bundle |
+| src/io/ | Archive policy, file normalization, storage, migration and export |
+| src/integration/ | Hub message channel and preview console bridge with separate schemas |
+| tests/unit/ | Pure analyzer, state, resolver and policy tests |
+| tests/contracts/ | Common engine expectations, failure events and disposal |
+| tests/fixtures/ | Minimal HTML, Vue, invalid ZIP, npm, test failure and mixed-app inputs |
+| tests/browser/ | Standalone workspace, browser storage, keyboard navigation and preview isolation |
+
+## Proposed dependency direction
+
+```mermaid
+flowchart TD
+  V[Workspace components] --> H[Vue composables]
+  H --> C[Run coordinator]
+  I[Hub verification facade] --> C
+  C --> P[Analyzer and plan]
+  C --> A[Engine interface]
+  A --> B[Lightweight browser adapter]
+  A --> W[Optional WebContainer adapter]
+  A --> L[Optional local client]
+  C --> S[Artifact and storage interfaces]
+  C --> E[Run event stream]
+  E --> H
+```
+
+### Migration sequence
+
+1. Characterize existing behavior in [runner tests](tests/runner.test.js). Retain the public build service entry point for Hub imports.
+2. Extract a coordinator and normalized results. Wrap the current compiler first. Keep its output identical for existing fixtures.
+3. Move pane and storage bindings into focused components and composables. Preserve the IndexedDB name, stable project ID and message protocol.
+4. Introduce capability detection with a disabled-by-default experimental adapter. Load optional dependencies only after selection.
+5. Update the source allowlist, tests, README and change log in the same change as any file move. Remove compatibility paths only after checking all callers.
+
+## Verification checklist
+
+- Run npm ci, npm test and npm run build in the standalone source. Repeat from an extracted catalog ZIP outside the repository.
+- At Hub root run npm ci, npm test, npm run check:projects, npm run build and npm run build:pages. Use trusted fixtures because project checks can execute scripts.
+- Run the Hub browser suite after the Pages build. Exercise both entry points, runtime detection, invalid input, retry, stored copies, pointer and keyboard controls and mobile stacking.
+- Check both source and production archives. Serve the static build under a nested URL, verify the WebAssembly asset and confirm no required imports escape the project.

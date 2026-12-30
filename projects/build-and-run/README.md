@@ -1,6 +1,6 @@
 # Build and Run
 
-[Open the workspace](https://himanshuhd.github.io/mini-project-hub/?preview=build-and-run) · [Architecture and roadmap](ARCHITECTURE.md) · [Change history](CHANGELOG.md)
+[Open the workspace](https://himanshuhd.github.io/mini-project-hub/?preview=build-and-run) · [App architecture](ARCHITECTURE.md) · [Code architecture](CODE_ARCHITECTURE.md) · [Execution and isolation](RUNTIME_ARCHITECTURE.md) · [Change history](CHANGELOG.md)
 
 Build and Run is the Mini Project Hub's required preview tool. It also runs as a standalone Vue 3 and Vite application. Use it to try a trusted frontend ZIP, inspect build output, and decide whether to add the project to the Hub.
 
