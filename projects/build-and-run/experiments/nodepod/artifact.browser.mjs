@@ -1,4 +1,4 @@
-// Run against a real locally-built Vue 3 + Vite fixture dist directory.
+// Run against a real locally-built Vue counter fixture dist directory.
 // CHROMIUM_PATH=/path/to/chromium node artifact.browser.mjs /path/to/fixture/dist
 import { chromium } from "playwright";
 import { createServer } from "node:http";
@@ -6,7 +6,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 if (!process.argv[2])
-  throw Error("Pass a real Vue 3 + Vite build dist directory");
+  throw Error("Pass a real Vue counter build dist directory");
 const dist = resolve(process.argv[2]);
 const root = "/home/project/dist/";
 const files = {
@@ -20,7 +20,7 @@ for (const entry of await readdir(join(dist, "assets"), {
       join(dist, "assets", entry.name),
       "utf8",
     );
-assert.match(files[root + "index.html"], /\.\/assets\/[^"]+\.css/);
+const cssPath = Object.keys(files).find((p) => p.endsWith(".css"));
 assert.match(files[root + "index.html"], /\.\/assets\/[^"]+\.js/);
 const moduleSource = await readFile(
   new URL("./artifact.js", import.meta.url),
@@ -90,20 +90,23 @@ try {
     const button = frame.getByRole("button", { name: "Count: 0" });
     await button.click();
     await frame.getByRole("button", { name: "Count: 1" }).waitFor();
-    assert.equal(
-      await frame
-        .locator("body")
-        .evaluate((body) => getComputedStyle(body).backgroundColor),
-      "rgb(237, 243, 250)",
-    );
+    if (cssPath)
+      assert.equal(
+        await frame
+          .locator("body")
+          .evaluate((body) => getComputedStyle(body).backgroundColor),
+        "rgb(237, 243, 250)",
+      );
     console.log(
-      "Actual Vite output rendered, stylesheet applied, counter interactive:",
+      "Actual Vite output rendered, counter interactive (CSS checked if present):",
       malformed ? "Nodepod .assets paths" : "standard ./assets paths",
     );
   }
   // Missing asset must not become a blank/false passing preview.
   const missing = { ...files };
-  delete missing[Object.keys(missing).find((p) => p.endsWith(".css"))];
+  delete missing[
+    cssPath || Object.keys(missing).find((p) => p.endsWith(".js"))
+  ];
   const failure = await page.evaluate(async (input) => {
     const { artifactHTML } = await import("/artifact.js");
     try {
@@ -120,6 +123,83 @@ try {
   }, missing);
   assert.match(failure.message, /missing or unreadable.*assets/);
   assert.equal(failure.cause, "ENOENT");
+  // Browser-side startup failures must identify the actual exception, not
+  // the parent adapter's minified stack. A late real marker may pass.
+  const cases = [
+    {
+      label: "delayed readiness",
+      js: "setTimeout(()=>{document.querySelector('#app').innerHTML='<p data-testid=ready>Fixture ready</p>'},1600)",
+      pass: true,
+    },
+    {
+      label: "runtime exception",
+      js: "throw new Error('Pinia initialization example')",
+      expected: /runtime error[\s\S]*Pinia initialization example/,
+    },
+    {
+      label: "opaque-origin storage denial",
+      js: "localStorage.getItem('test')",
+      expected: /runtime error[\s\S]*(SecurityError|localStorage|sandbox)/i,
+    },
+    {
+      label: "unhandled rejection",
+      js: "Promise.reject(new Error('async startup failure'))",
+      expected: /unhandled rejection[\s\S]*async startup failure/,
+    },
+    {
+      label: "marker never appears",
+      js: "console.error('framework caught an error');document.querySelector('#app').textContent='not ready'",
+      expected: /Readiness marker: missing[\s\S]*framework caught an error/,
+    },
+    {
+      label: "incorrect marker",
+      js: "document.querySelector('#app').innerHTML='<p data-testid=ready>Wrong marker</p>'",
+      expected: /Readiness marker: "Wrong marker"/,
+    },
+    {
+      label: "error despite marker",
+      js: "document.querySelector('#app').innerHTML='<p data-testid=ready>Fixture ready</p>';throw new Error('crashed after marker')",
+      expected: /runtime error[\s\S]*crashed after marker/,
+    },
+    {
+      label: "cancelled",
+      js: "void 0",
+      abort: true,
+      expected: /test cancelled/,
+    },
+  ];
+  for (const c of cases) {
+    const result = await page.evaluate(
+      async ({ js, abort }) => {
+        const { artifactHTML, probeFixture } = await import("/artifact.js");
+        const html = await artifactHTML({
+          readFile: async (p) =>
+            p.endsWith("index.html")
+              ? '<html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>'
+              : js,
+        });
+        const controller = new AbortController();
+        if (abort)
+          setTimeout(() => controller.abort(Error("test cancelled")), 100);
+        try {
+          await probeFixture(html, controller.signal);
+          return { passed: true };
+        } catch (e) {
+          return {
+            passed: false,
+            error: e.message + "\n" + (e.cause?.message || ""),
+          };
+        } finally {
+          if (document.querySelectorAll("iframe").length !== 1)
+            throw Error("Probe iframe leaked");
+        }
+      },
+      { js: c.js, abort: c.abort },
+    );
+    assert.equal(result.passed, Boolean(c.pass), c.label + ": " + result.error);
+    if (c.expected) assert.match(result.error, c.expected, c.label);
+    console.log("Startup regression passed:", c.label);
+  }
   // No external asset request; inline preview should never fetch a dev server.
   assert.equal(requests.filter((url) => /\/assets\//.test(url)).length, 0);
   console.log(

@@ -61,6 +61,12 @@ for (const failure of [null, "ci", "build", "test", "startup"]) {
     assert.equal(result.state, failure ? "failed" : "passed");
     assert.equal(disposed, 1);
     assert.equal(Boolean(result.preview), !failure);
+    if (failure === "startup") {
+      assert.equal(
+        result.checks.find((c) => c.name === "startup").diagnostic,
+        "Not ready",
+      );
+    }
     assert.ok(
       commands.includes("npm ci --ignore-scripts --no-audit --no-fund"),
     );
