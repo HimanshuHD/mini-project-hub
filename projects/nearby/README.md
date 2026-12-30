@@ -1,10 +1,21 @@
 # Nearby
 
+**Current release · 1.2.1** — Use the browser directly or run the optional Node service on a trusted local network. The instructions below apply to this release.
+
+## Architecture and roadmap
+
+Read [ARCHITECTURE.md](./ARCHITECTURE.md) for the proposed Vue 3, Vite and TypeScript migration, ownership of transfer state, packaging and verification criteria. [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) tracks all three phases.
+
+1. **Architecture migration** — preserve existing sharing and export workflows while separating the transfer engine from the UI.
+2. **UX redesign** — introduce five views, responsive layouts and QR invitations.
+3. **Advanced transfers** — add streaming, recovery, concurrent transfers and opt-in local history.
+
+These are planned changes. The current browser app still runs without npm. Desktop packaging is [deferred under #13](https://github.com/HimanshuHD/mini-project-hub/issues/13).
+
 ## Mini Project Hub
 
 Nearby is discovered from project.json. No import or build is needed. Open the card and use Open tab for a full browser window. For automatic discovery download the source ZIP, extract it and start the local server. The Hub never starts the server for you.
 
- 
 ## Browser only
 
 Open index.html in a WebRTC-capable browser on each device, or open Nearby from the Hub on both. No installation or build required. The dashboard thumbnail is non-interactive. Use Open tab. The first field accepts the other device’s full code, not a PIN. Choose files and press Send files to generate your own read-only offer. Use the icon at the right end of a field to copy it. Copy the full offer to the receiver through a private channel. The receiver pastes it and clicks Apply code, then returns the generated answer. Apply the answer on the sender and accept the request on the receiver. Codes contain connection details. Repeat for each batch. If a mobile file viewer blocks scripts, use the hosted Hub page or the server below.
@@ -35,5 +46,5 @@ One transfer per tab, 50 files and 256 MiB total per batch. Use smaller batches 
 
 ## Checks
 
-Run node check.mjs and node transfer-test.mjs from this folder. The latter uses simulated channels.
+Run `npm test` from this folder, or run `node network-test.mjs`, `node check.mjs` and `node transfer-test.mjs` individually. The transfer test uses simulated channels.
 On two physical devices, try decline, cancel and retry, then send the same 100 MiB file three times each way. Compare saved file hashes with the original. Record receiver times from acceptance to receipt. Divide 100 by seconds for MiB/s and compare the median and slowest run. Test closing one tab and checking that it disappears. No physical network benchmark is bundled.
