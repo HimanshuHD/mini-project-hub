@@ -28,7 +28,7 @@ Limits are 50 MiB compressed, 150 MiB expanded and 5,000 entries. The importer f
 
 ### Optional Nodepod feasibility lab
 
-The [separate experimental lab](https://himanshuhd.github.io/mini-project-hub/experiments/nodepod/) is planned for Pages and uses reviewed built-in fixtures, not arbitrary uploads. It is not the default engine or an admission route. Follow [#57](https://github.com/HimanshuHD/mini-project-hub/issues/57) and the [runtime evidence](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57). From the repository checkout, install runner dependencies first, then:
+The [separate experimental lab](https://himanshuhd.github.io/mini-project-hub/experiments/nodepod/) is deployed on Pages and uses reviewed built-in fixtures, not arbitrary uploads. It is not the default engine or an admission route. Follow [#57](https://github.com/HimanshuHD/mini-project-hub/issues/57) and the [runtime evidence](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57). From the repository checkout, install runner dependencies first, then:
 
 ```sh
 npm --prefix projects/build-and-run/experiments/nodepod ci --ignore-scripts
@@ -39,7 +39,7 @@ npm --prefix projects/build-and-run/experiments/nodepod run dev
 
 The lab is repository-only; not included in the standalone runner source archive. Open localhost:4179 after building. Build success here means the lab bundles, not that a fixture's npm commands passed.
 
-In the lab, select any fixture to inspect its source tree. Choose **Build & test automatically**, or type reviewed commands in the console: `npm ci`, `npm run build`, `npm test`, `npm run dev`, `pwd`, `ls -la`, and version checks. Manual commands reuse a temporary runtime; use **Stop command** to interrupt dev and **Reset workspace** to release dependencies and generated output. After a successful build, **Preview manual build** opens the static artifact; it does not imply that tests passed. Reduced mode cannot navigate a development server or provide HMR. Plain HTML is tree-only in this lab; use the lightweight engine for execution.
+In the lab, select any fixture to inspect its source tree. Choose **Build & test automatically**, or type reviewed commands in the console: `npm ci`, `npm run build`, `npm test`, `npm run dev`, `pwd`, `ls -la`, and version checks. Manual commands reuse a temporary runtime; use **Stop command** to interrupt dev and **Reset workspace** to release dependencies and generated output. After a successful build, **Preview manual build** opens the static artifact; it does not imply that tests passed. Reduced mode cannot navigate a development server or provide HMR. Plain HTML is tree-only in this lab; use the lightweight engine for execution. Click any listed file for a bounded read-only text view. npm suggestions are derived from the fixture package.json scripts and lockfile. For Nodepod-specific fixture variants, npm test runs the same increment assertion directly; npm run test:node probes the original native runner (currently rejected by Nodepod 1.11.2). Other fixture editions retain their native test command.
 
 ## Add to Mini Hub
 

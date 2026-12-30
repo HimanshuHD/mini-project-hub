@@ -74,16 +74,80 @@ export async function liveTree(fs, limit = 1000) {
   return tree;
 }
 
+const FILE_LIMIT = 256 * 1024;
+export async function readWorkspaceFile(path, files, fs) {
+  if (
+    typeof path !== "string" ||
+    !path.split("/").every(safeName) ||
+    path.split("/").some((p) => p === "node_modules" || p === ".git")
+  )
+    throw Error("Unsupported file path");
+  let bytes;
+  if (fs) {
+    const filePath = ROOT + "/" + path;
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile) throw Error("Not a file");
+    if (stat.size > FILE_LIMIT)
+      throw Error("File exceeds the 256 KiB viewer limit");
+    bytes = await fs.readFile(filePath);
+  } else {
+    if (!Object.hasOwn(files || {}, path))
+      throw Error("Source file unavailable");
+    bytes = files[path];
+  }
+  if (!(bytes instanceof Uint8Array)) throw Error("File data unavailable");
+  if (bytes.byteLength > FILE_LIMIT)
+    throw Error("File exceeds the 256 KiB viewer limit");
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw Error("Binary or non-UTF-8 file; text preview unavailable");
+  }
+  if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text))
+    throw Error("Binary or unsupported text file");
+  return { text, bytes: bytes.byteLength };
+}
+function packageScripts(files) {
+  const bytes = files?.["package.json"];
+  if (!bytes) return {};
+  const pkg = JSON.parse(new TextDecoder().decode(bytes));
+  const scripts = pkg.scripts;
+  if (!scripts || typeof scripts !== "object" || Array.isArray(scripts))
+    return {};
+  return Object.fromEntries(
+    Object.entries(scripts).filter(
+      ([name, script]) =>
+        /^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(name) &&
+        typeof script === "string" &&
+        script.trim(),
+    ),
+  );
+}
+export function npmSuggestions(files) {
+  if (!files?.["package.json"]) return [];
+  const scripts = packageScripts(files);
+  const result = files["package-lock.json"]
+    ? [
+        {
+          command: "npm ci",
+          description: "Install locked dependencies; lifecycle hooks disabled",
+        },
+      ]
+    : [];
+  for (const [name, script] of Object.entries(scripts))
+    result.push({
+      command: name === "test" ? "npm test" : "npm run " + name,
+      description: script,
+    });
+  return result;
+}
+
 // The public, same-origin lab deliberately accepts only reviewed fixture
 // commands. No shell parsing, arbitrary npm arguments, remote code or paths.
 export function parseCommand(text, files) {
   const normalized = text.trim().replace(/\s+/g, " ");
-  const pkg = JSON.parse(
-    new TextDecoder().decode(
-      files["package.json"] || new Uint8Array([123, 125]),
-    ),
-  );
-  const scripts = pkg.scripts || {};
+  const scripts = packageScripts(files);
   const exact = {
     pwd: ["pwd", []],
     ls: ["ls", []],
@@ -99,10 +163,14 @@ export function parseCommand(text, files) {
     ],
   };
   if (Object.hasOwn(exact, normalized)) {
+    if (normalized.startsWith("npm ci") && !files?.["package-lock.json"])
+      throw Error("Locked npm fixture required");
     const [cmd, args] = exact[normalized];
     return { cmd, args, label: [cmd, ...args].join(" "), dev: false };
   }
-  const match = normalized.match(/^npm (?:run (build|test|dev)|(test))$/);
+  const match = normalized.match(
+    /^npm (?:run ([A-Za-z0-9][A-Za-z0-9:_-]*)|(test))$/,
+  );
   if (match) {
     const script = match[1] || match[2];
     if (!Object.hasOwn(scripts, script) || typeof scripts[script] !== "string")
@@ -116,7 +184,7 @@ export function parseCommand(text, files) {
     };
   }
   throw Error(
-    "Command not allowed in this fixture-only lab. Use npm ci, npm run build, npm run dev, npm test, pwd, ls, node --version or npm --version.",
+    "Command not allowed in this fixture-only lab. Use declared npm scripts, npm ci, pwd, ls, node --version or npm --version.",
   );
 }
 

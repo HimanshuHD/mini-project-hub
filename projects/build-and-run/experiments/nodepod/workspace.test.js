@@ -5,6 +5,8 @@ import {
   parseCommand,
   sourceTree,
   liveTree,
+  npmSuggestions,
+  readWorkspaceFile,
 } from "./workspace.js";
 const b = (s) => new TextEncoder().encode(s);
 const files = {
@@ -181,4 +183,71 @@ test("reset during pending boot disposes late instance without spawning", async 
   });
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(teardowns, 1);
+});
+
+test("suggestions derive npm scripts and lock status, not shell shortcuts", () => {
+  const source = {
+    "package.json": b(
+      JSON.stringify({
+        scripts: {
+          dev: "vite",
+          test: "node script.mjs",
+          "test:node": "node --test",
+          lint: "eslint .",
+          "bad;name": "echo no",
+          empty: "",
+        },
+      }),
+    ),
+    "package-lock.json": b("{}"),
+  };
+  assert.deepEqual(
+    npmSuggestions(source).map((s) => s.command),
+    ["npm ci", "npm run dev", "npm test", "npm run test:node", "npm run lint"],
+  );
+  assert.equal(parseCommand("npm run test:node", source).args[1], "test:node");
+  assert.throws(
+    () => parseCommand("npm run absent", source),
+    /does not declare/,
+  );
+  assert.deepEqual(npmSuggestions({ "index.html": b("hi") }), []);
+  assert.deepEqual(npmSuggestions({ "package.json": b("{}") }), []);
+});
+
+test("bounded read-only file viewer reads source and live bytes, rejects binary, large and traversal", async () => {
+  assert.deepEqual(
+    await readWorkspaceFile("src/main.js", {
+      "src/main.js": b("<script>hello</script>"),
+    }),
+    { text: "<script>hello</script>", bytes: 22 },
+  );
+  const fs = {
+    async stat(path) {
+      assert.equal(path, "/home/project/dist/index.html");
+      return { isFile: true, size: 5 };
+    },
+    async readFile() {
+      return b("hello");
+    },
+  };
+  assert.equal(
+    (await readWorkspaceFile("dist/index.html", {}, fs)).text,
+    "hello",
+  );
+  for (const path of [
+    "../oops",
+    "/secret",
+    "node_modules/pkg/index.js",
+    "src/../secret",
+  ])
+    await assert.rejects(readWorkspaceFile(path, {}, fs), /Unsupported/);
+  await assert.rejects(
+    readWorkspaceFile("binary", { binary: new Uint8Array([0, 255]) }),
+    /Binary/,
+  );
+  await assert.rejects(
+    readWorkspaceFile("large", { large: new Uint8Array(262145) }),
+    /limit/,
+  );
+  await assert.rejects(readWorkspaceFile("missing", {}), /unavailable/);
 });

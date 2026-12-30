@@ -14,6 +14,9 @@ if (oi < 0 || !args[oi + 1])
   throw Error("Pass --output <new or existing fixture output directory>");
 const output = resolve(args[oi + 1]);
 const refresh = args.includes("--refresh-locks");
+const portable = args.includes("--nodepod-portable-tests");
+if (portable && refresh)
+  throw Error("Portable lab fixtures reuse the original locks");
 const versions = {
   vite: "7.3.8",
   vue: "3.5.48",
@@ -53,7 +56,10 @@ function npmFixture(id, title, dependencies, dev, extra) {
             scripts: {
               dev: "vite --host 0.0.0.0",
               build: "vite build",
-              test: "node --test",
+              test: portable
+                ? "node scripts/check-increment.mjs"
+                : "node --test",
+              ...(portable ? { "test:node": "node --test" } : {}),
             },
             dependencies: Object.fromEntries(
               dependencies.map((x) => [x, versions[x]]),
@@ -67,6 +73,12 @@ function npmFixture(id, title, dependencies, dev, extra) {
         ) + "\n",
       "src/logic.mjs": logic,
       "test/logic.test.mjs": test,
+      ...(portable
+        ? {
+            "scripts/check-increment.mjs":
+              'import { next } from "../src/logic.mjs";\nconst actual = next(4);\nif (actual !== 5) throw new Error("increment: expected 5, received " + actual);\nconsole.log("PASS increment: next(4) === 5");\n',
+          }
+        : {}),
       ...extra,
     },
   };
@@ -160,7 +172,7 @@ async function generate(f) {
   const dir = join(output, f.id);
   await mkdir(dir, { recursive: true });
   f.files["README.md"] =
-    `# ${f.title}\n\nBuild and Run feasibility fixture; source only, no credentials or node_modules.\n\n${f.files["package.json"] ? "Run npm ci, npm test, npm run build, npm run dev locally. The test checks shared increment logic; the browser preview separately verifies rendering." : "Open index.html or upload this ZIP. No npm commands needed."}\n\nExpected heading: ${f.title}. Ready marker: Fixture ready.\n`;
+    `# ${f.title}\n\nBuild and Run feasibility fixture; source only, no credentials or node_modules.\n\n${f.files["package.json"] ? "Run npm ci, npm test, npm run build, npm run dev locally. The test checks shared increment logic; the browser preview separately verifies rendering." : "Open index.html or upload this ZIP. No npm commands needed."}\n\nExpected heading: ${f.title}. Ready marker: Fixture ready.\n${portable && f.files["package.json"] ? "\nNodepod variant: npm test executes the same assertion directly, without the native Node test-runner CLI. npm run test:node probes the original node --test capability separately.\n" : ""}`;
   for (const [path, data] of Object.entries(f.files)) {
     await mkdir(dirname(join(dir, path)), { recursive: true });
     await writeFile(join(dir, path), data);
