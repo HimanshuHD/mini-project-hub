@@ -40,7 +40,10 @@
       }
       main {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: minmax(180px, 0.65fr) minmax(0, 1.4fr) minmax(
+            0,
+            1.25fr
+          );
         gap: 12px;
         padding: 12px;
       }
@@ -113,6 +116,80 @@
         font-size: 12px;
         color: #475569;
       }
+      #files {
+        min-height: 200px;
+        max-height: 65vh;
+        overflow: auto;
+        padding: 0 12px 16px;
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      #files summary {
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      #files ul {
+        list-style: none;
+        padding-left: 16px;
+        margin: 4px 0;
+      }
+      #files li {
+        margin: 4px 0;
+        overflow-wrap: anywhere;
+      }
+      #tree-status,
+      #preview-note,
+      #command-hint {
+        color: #475569;
+        font-size: 12px;
+        padding: 0 12px;
+        overflow-wrap: anywhere;
+      }
+      #command-form {
+        padding: 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        background: #111827;
+        color: #e2e8f0;
+      }
+      #command {
+        min-width: 0;
+        flex: 1;
+        font:
+          14px ui-monospace,
+          monospace;
+        padding: 9px;
+        border: 1px solid #64748b;
+        border-radius: 4px;
+        background: #1f2937;
+        color: #f8fafc;
+      }
+      #command-hint {
+        margin: 8px 0;
+      }
+      #quick-commands {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 0 12px 12px;
+      }
+      #quick-commands button {
+        font-size: 12px;
+        padding: 5px 8px;
+      }
+      #preview-build {
+        margin: 0 12px 8px;
+      }
+      @media (max-width: 1000px) and (min-width: 701px) {
+        main {
+          grid-template-columns: minmax(160px, 0.65fr) minmax(0, 1.5fr);
+        }
+        main section:last-child {
+          grid-column: 1/-1;
+        }
+      }
       iframe {
         display: block;
         width: 100%;
@@ -134,17 +211,23 @@
       <h1>Nodepod feasibility lab</h1>
       <p>
         Experimental reduced mode · trusted fixtures only · no Hub admission or
-        live development server.
+        navigable live development preview.
       </p>
       <p id="capabilities"></p>
       <label for="fixture">Fixture</label>
       <select id="fixture" disabled></select>
-      <button id="run" disabled>Run fixture</button>
-      <button id="stop" disabled>Stop / clear</button>
+      <button id="run" disabled>Build &amp; test automatically</button>
+      <button id="stop" disabled>Stop command</button>
+      <button id="reset" disabled>Reset workspace</button>
       <span id="status" role="status">Loading fixtures</span>
       <p><a href="./nodepod-LICENSE.txt">Nodepod license</a></p>
     </header>
     <main>
+      <section>
+        <h2>Project files</h2>
+        <p id="tree-status">Select a fixture</p>
+        <div id="files" aria-label="Project file tree"></div>
+      </section>
       <section>
         <h2>Console</h2>
         <pre id="log" aria-label="Command output"></pre>
@@ -158,6 +241,35 @@
             ></progress>
             <span id="progress-value"></span>
           </div>
+        </div>
+        <form id="command-form">
+          <label for="command" aria-label="Command prompt">$</label>
+          <input
+            id="command"
+            name="command"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="npm ci"
+            disabled
+          />
+          <button id="send-command" type="submit" disabled>Run</button>
+        </form>
+        <p id="command-hint">
+          Enter a reviewed fixture command. Use ↑/↓ for history. Install once,
+          then run build, test or dev in the same temporary workspace.
+        </p>
+        <div id="quick-commands" aria-label="Command shortcuts">
+          <button type="button" data-command="npm ci" disabled>npm ci</button>
+          <button type="button" data-command="npm run build" disabled>
+            npm run build
+          </button>
+          <button type="button" data-command="npm run dev" disabled>
+            npm run dev
+          </button>
+          <button type="button" data-command="npm test" disabled>
+            npm test
+          </button>
+          <button type="button" data-command="ls -la" disabled>ls -la</button>
         </div>
         <details id="diagnostics" hidden>
           <summary>Debug details · <span id="debug-count"></span></summary>
@@ -173,6 +285,12 @@
       </section>
       <section>
         <h2>Built artifact preview</h2>
+        <p id="preview-note">
+          Use automatic build &amp; test, or run npm ci and npm run build
+          manually, then preview the built output. Dev server navigation and HMR
+          are unavailable in reduced mode.
+        </p>
+        <button id="preview-build" disabled>Preview manual build</button>
         <iframe
           id="preview"
           title="Fixture preview"

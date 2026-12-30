@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a fixture source/runtime file tree, editable reviewed-command prompt, reusable manual Nodepod workspace, stop/reset controls and explicit manual built-artifact preview (#57).
+
 - Render Nodepod streaming download progress in one live indicator and provide copyable, bounded command diagnostics with available exception stacks (#57).
 
 - Add an opt-in Nodepod reduced-mode feasibility lab and locked source fixtures, without changing the production runtime or admission (#57).

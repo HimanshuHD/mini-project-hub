@@ -5,6 +5,12 @@ import {
 } from "../../src/services/runtimeContract.js";
 import { createNodepodEngine } from "./adapter.js";
 import { artifactHTML, probeFixture } from "./artifact.js";
+import {
+  createManualWorkspace,
+  parseCommand,
+  sourceTree,
+  liveTree,
+} from "./workspace.js";
 import { createConsoleModel } from "./console-model.js";
 import { errorDetails, formatDiagnostic } from "./diagnostics.js";
 const el = (id) => document.getElementById(id);
@@ -15,6 +21,14 @@ let run,
   environment = "",
   browserErrors = [],
   terminal = "";
+let manual,
+  selected,
+  files,
+  manualBusy = false,
+  manualBuild = false,
+  history = [],
+  historyIndex = 0,
+  loadId = 0;
 const model = createConsoleModel();
 let pendingRender = 0;
 function render() {
@@ -65,7 +79,7 @@ function diagnostic(record) {
   renderDebug();
 }
 function browserError(error) {
-  if (!busy) return;
+  if (!busy && !manualBusy) return;
   browserErrors.push(JSON.stringify(errorDetails(error), null, 2));
   browserErrors = browserErrors.slice(-10);
   renderDebug();
@@ -101,53 +115,259 @@ el("capabilities").textContent =
   crossOriginIsolated +
   " · shared memory: " +
   (typeof SharedArrayBuffer === "function");
+async function boot(options) {
+  const { Nodepod, createBrowserHost, setRuntimeHost } =
+    await import("@r1ck404/nodepod");
+  // Explicitly install the browser host. Rollup can otherwise tree-shake the
+  // provider's lazy registration when the shared boot helper is bundled.
+  setRuntimeHost(createBrowserHost());
+  return Nodepod.boot({
+    ...options,
+    workerUrl: asset("nodepod-worker.js").href,
+  });
+}
+function resetLogs() {
+  model.reset();
+  records = [];
+  browserErrors = [];
+  terminal = "";
+  environment =
+    "Nodepod 1.11.2 · reduced mode\n" +
+    el("capabilities").textContent +
+    "\nBrowser: " +
+    navigator.userAgent +
+    "\nFixture: " +
+    selected?.title;
+  el("diagnostics").open = false;
+  el("copy-status").textContent = "";
+  renderDebug();
+  scheduleRender();
+}
+function showTree(tree, live = false) {
+  const host = el("files");
+  host.replaceChildren();
+  function renderNode(node, root = false) {
+    if (!node.directory) {
+      const leaf = document.createElement("span");
+      leaf.textContent = node.name;
+      return leaf;
+    }
+    const folder = document.createElement("details");
+    folder.open = root || node.path === "src";
+    const summary = document.createElement("summary");
+    summary.textContent = node.name + (node.limited ? " (not expanded)" : "");
+    folder.append(summary);
+    const list = document.createElement("ul");
+    const sorted = [...node.children].sort(
+      (a, b) =>
+        Number(b.directory) - Number(a.directory) ||
+        a.name.localeCompare(b.name),
+    );
+    for (const child of sorted) {
+      const li = document.createElement("li");
+      li.append(renderNode(child));
+      list.append(li);
+    }
+    folder.append(list);
+    return folder;
+  }
+  host.append(
+    renderNode({ ...tree, name: selected?.title || tree.name }, true),
+  );
+  el("tree-status").textContent = live
+    ? "Runtime workspace (node_modules not expanded)" +
+      (tree.truncated ? " · listing limited" : "")
+    : "Source ZIP · " + Object.keys(files || {}).length + " files";
+}
+function controls() {
+  const locked = busy || manualBusy;
+  const npm = Boolean(files?.["package.json"] && files?.["package-lock.json"]);
+  el("run").disabled = locked || !npm;
+  el("fixture").disabled = locked || !fixtures.length;
+  el("stop").disabled = manualBusy ? !manual : !run;
+  el("reset").disabled = locked || (!manual && !run);
+  el("send-command").disabled = locked || !npm;
+  el("command").disabled = locked || !npm;
+  el("preview-build").disabled = locked || !manual?.fs || !manualBuild;
+  for (const button of document.querySelectorAll("[data-command]"))
+    button.disabled = locked || !npm;
+}
 async function stop() {
   const old = run;
   run = null;
+  const previous = manual;
+  manual = null;
+  manualBuild = false;
   el("preview").srcdoc = "";
   await old?.dispose();
+  await previous?.dispose();
 }
-async function execute() {
-  if (busy) return;
+async function loadFixture() {
+  const id = ++loadId;
   busy = true;
-  el("run").disabled = true;
-  el("fixture").disabled = true;
+  files = null;
+  selected = fixtures.find((f) => f.id === el("fixture").value);
+  controls();
+  status("Loading source");
+  el("files").replaceChildren();
+  el("tree-status").textContent = "Loading source ZIP";
+  try {
+    await stop();
+    const response = await fetch(
+      asset("fixtures/" + encodeURIComponent(selected.filename)),
+    );
+    if (!response.ok) throw Error("Fixture download failed");
+    const source = unzipSync(new Uint8Array(await response.arrayBuffer()));
+    if (id !== loadId) return;
+    files = source;
+    history = [];
+    historyIndex = 0;
+    resetLogs();
+    showTree(sourceTree(files));
+    status(
+      files["package.json"]
+        ? "Ready"
+        : "Static source — use lightweight engine",
+    );
+  } catch (error) {
+    status("Source unavailable");
+    log(String(error));
+  } finally {
+    if (id === loadId) {
+      busy = false;
+      controls();
+    }
+  }
+}
+function manualEvent(channel, message) {
+  if (channel === "stdout" || channel === "stderr") {
+    model.write(channel, message);
+    scheduleRender();
+  } else {
+    status(channel === "Command" ? message : channel);
+    log(channel + ": " + message);
+  }
+}
+async function executeManual(text) {
+  if (busy || manualBusy || !files) return;
+  let command;
+  try {
+    command = parseCommand(text, files);
+  } catch (error) {
+    log(String(error));
+    status("Command rejected");
+    return;
+  }
+  manualBusy = true;
+  controls();
+  let stopped = false;
+  try {
+    if (!manual) {
+      await stop();
+      resetLogs();
+      manual = createManualWorkspace({
+        files,
+        boot,
+        onEvent: manualEvent,
+        onDiagnostic: diagnostic,
+      });
+      controls();
+    }
+    history.push(text);
+    if (history.length > 50) history.shift();
+    historyIndex = history.length;
+    el("command").value = "";
+    // Invalidate build proof on install, build or dev; clear visible preview each command.
+    if (
+      (command.cmd === "npm" && command.args[0] === "ci") ||
+      command.args.includes("build") ||
+      command.dev
+    )
+      manualBuild = false;
+    el("preview").srcdoc = "";
+    if (command.dev)
+      el("preview-note").textContent =
+        "Dev command runs in Nodepod, but reduced mode cannot navigate its HTTP server. Stop the command, then build and preview the static artifact.";
+    await manual.run(text);
+    if (command.args.includes("build")) manualBuild = true;
+    status("Command completed");
+  } catch (error) {
+    stopped = /Command stopped|Workspace reset/.test(error.message);
+    status(stopped ? "Command stopped" : "Command failed");
+    log(String(error));
+    if (!stopped) el("diagnostics").open = true;
+  } finally {
+    if (manual?.fs) {
+      try {
+        showTree(await liveTree(manual.fs), true);
+      } catch (error) {
+        el("tree-status").textContent =
+          "Runtime listing unavailable: " + error.message;
+      }
+    } else {
+      manualBuild = false;
+      showTree(sourceTree(files));
+    }
+    manualBusy = false;
+    controls();
+    el("command").focus();
+  }
+}
+el("command-form").onsubmit = (e) => {
+  e.preventDefault();
+  void executeManual(el("command").value);
+};
+for (const b of document.querySelectorAll("[data-command]"))
+  b.onclick = () => {
+    el("command").value = b.dataset.command;
+    void executeManual(b.dataset.command);
+  };
+el("command").onkeydown = (e) => {
+  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    e.preventDefault();
+    historyIndex = Math.max(
+      0,
+      Math.min(history.length, historyIndex + (e.key === "ArrowUp" ? -1 : 1)),
+    );
+    el("command").value = history[historyIndex] || "";
+  }
+};
+el("preview-build").onclick = async () => {
+  if (!manual?.fs || !manualBuild || busy || manualBusy) return;
+  busy = true;
+  controls();
+  try {
+    const html = await artifactHTML(manual.fs);
+    await probeFixture(html, new AbortController().signal);
+    el("preview").srcdoc = html;
+    el("preview-note").textContent =
+      "Built artifact rendered. Manual preview is not a full test/admission result.";
+    status("Manual preview ready");
+  } catch (error) {
+    status("Preview failed");
+    log(String(error));
+    diagnostic({ stage: "Manual preview", error: errorDetails(error) });
+    el("diagnostics").open = true;
+  } finally {
+    busy = false;
+    controls();
+  }
+};
+async function execute() {
+  if (busy || manualBusy || !files) return;
+  busy = true;
+  controls();
   el("stop").disabled = true;
   try {
     await stop();
-    model.reset();
-    records = [];
-    browserErrors = [];
-    terminal = "";
-    environment =
-      "Nodepod 1.11.2 · reduced mode\n" +
-      el("capabilities").textContent +
-      "\nBrowser: " +
-      navigator.userAgent;
-    el("diagnostics").open = false;
-    el("copy-status").textContent = "";
-    renderDebug();
-    scheduleRender();
-    status("Preparing");
-    const f = fixtures.find((f) => f.id === el("fixture").value);
-    if (!f || f.id === "vanilla")
-      throw Error("Plain HTML uses the existing lightweight engine, not npm.");
-    environment += "\nFixture: " + f.title;
-    renderDebug();
-    const response = await fetch(
-      asset("fixtures/" + encodeURIComponent(f.filename)),
-    );
-    if (!response.ok) throw Error("Fixture download failed");
-    const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+    resetLogs();
+    showTree(sourceTree(files));
+    status("Preparing automatic build");
+    el("preview-note").textContent =
+      "Automatic build, test and static artifact preview.";
     const input = await createRunInput(files);
     const engine = createNodepodEngine({
-      boot: async (options) => {
-        const { Nodepod } = await import("@r1ck404/nodepod");
-        return Nodepod.boot({
-          ...options,
-          workerUrl: asset("nodepod-worker.js").href,
-        });
-      },
+      boot,
       onDiagnostic: diagnostic,
       artifact: artifactHTML,
       probe: probeFixture,
@@ -200,22 +420,42 @@ async function execute() {
     el("diagnostics").open = true;
   } finally {
     busy = false;
-    el("run").disabled = false;
-    el("fixture").disabled = false;
-    el("stop").disabled = !run;
+    controls();
   }
 }
 el("run").onclick = execute;
 el("stop").onclick = async () => {
   try {
+    if (manualBusy && manual) {
+      await manual.stop();
+      return;
+    }
     await stop();
     status("Cleared");
+    controls();
   } catch (error) {
     diagnostic({ stage: "Stop / cleanup", error: errorDetails(error) });
     el("diagnostics").open = true;
     status("Cleanup failed");
   }
 };
+el("reset").onclick = async () => {
+  busy = true;
+  controls();
+  try {
+    await stop();
+    resetLogs();
+    if (files) showTree(sourceTree(files));
+    status("Workspace reset");
+  } catch (error) {
+    diagnostic({ stage: "Reset", error: errorDetails(error) });
+    status("Reset failed");
+  } finally {
+    busy = false;
+    controls();
+  }
+};
+el("fixture").onchange = loadFixture;
 window.addEventListener("pagehide", () => {
   void stop();
 });
@@ -228,13 +468,11 @@ fetch(asset("fixtures/fixtures.json"))
     fixtures = list;
     for (const f of fixtures) {
       const option = new Option(f.title, f.id);
-      if (f.id === "vanilla") option.disabled = true;
+
       el("fixture").append(option);
     }
     el("fixture").value = "vue-vite";
-    el("fixture").disabled = false;
-    el("run").disabled = false;
-    status("Ready");
+    return loadFixture();
   })
   .catch((e) => {
     status("Fixture manifest unavailable");

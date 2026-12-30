@@ -38,7 +38,8 @@ const browser = await chromium.launch({
     : undefined,
 });
 try {
-  const mock = process.argv.includes("--console-mock");
+  const workspaceMock = process.argv.includes("--workspace-mock");
+  const mock = workspaceMock || process.argv.includes("--console-mock");
   if (mock) {
     // Substitute only the provider chunk in this test browser, not the shipped
     // lab. Deliberately exercise redraw, measured progress and real failure UI.
@@ -47,9 +48,9 @@ try {
     assert.ok(entry, "Find built entry");
     const js = await readFile(resolve(root, "assets", entry), "utf8");
     const imported = js.match(
-      /import\("\.\/([^"]+\.js)"\)\.then\(\w+=>\w+\.(\w+)\)/,
+      /import\("\.\/([^"]+\.js)"\)(?:\.then\(\w+=>\w+\.(\w+)\))?/,
     );
-    assert.ok(imported, "Find provider chunk and Rollup namespace export");
+    assert.ok(imported, "Find provider chunk");
     const [, providerChunk, namespace] = imported;
     for (const viewport of [
       { width: 1280, height: 800 },
@@ -59,7 +60,25 @@ try {
       await page.route("**/assets/" + providerChunk, (route) =>
         route.fulfill({
           contentType: "text/javascript",
-          body: `export class Nodepod {
+          body: workspaceMock
+            ? `export function createBrowserHost(){return {}};export function setRuntimeHost(){};export class Nodepod {
+            static async boot(){
+              window.mockBoots=(window.mockBoots||0)+1;
+              let installed=false,built=false;
+              return {fs:{
+                async readFile(path){if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "document.querySelector('#app').setAttribute('data-testid','ready');document.querySelector('#app').textContent='Fixture ready'";},
+                async readdir(path){if(path.endsWith('/src'))return ['main.js'];if(path.endsWith('/dist'))return ['index.html'];return ['src','package.json','package-lock.json',...(installed?['node_modules']:[]),...(built?['dist']:[])];},
+                async stat(path){return {isDirectory:/\\/(src|dist|node_modules)$/.test(path),isFile:/\\.(json|js|html)$/.test(path)};}
+              },async spawn(cmd,args){
+                const listeners={};let resolve;const completion=new Promise(r=>resolve=r);
+                const dev=args.includes('dev');
+                setTimeout(()=>{if(args.includes('ci'))installed=true;if(args.includes('build'))built=true;listeners.output?.(dev?'Dev command is running\\n':'Command ok\\n');if(!dev)resolve({exitCode:0});},50);
+                return {on(n,fn){listeners[n]=fn;},kill(){resolve({exitCode:130});},completion};
+              },async teardown(){}};
+            }
+          }
+          ${namespace ? `export const ${namespace}={Nodepod,createBrowserHost,setRuntimeHost};` : ""}`
+            : `export function createBrowserHost(){return {}};export function setRuntimeHost(){};export class Nodepod {
           static async boot(){return {async spawn(cmd){
             const listeners={}; let resolve;
             const completion=new Promise(r=>resolve=r);
@@ -73,10 +92,64 @@ try {
             return {on(n,fn){listeners[n]=fn;},kill(){resolve({exitCode:1});},completion};
           },async teardown(){}};}
         }
-        export const ${namespace}={Nodepod};`,
+        ${namespace ? `export const ${namespace}={Nodepod,createBrowserHost,setRuntimeHost};` : ""}`,
         }),
       );
       await page.goto("http://127.0.0.1:" + server.address().port + prefix);
+      if (workspaceMock) {
+        await page.locator("#command").waitFor();
+        await page.locator("#send-command").click({ trial: true });
+        assert.match(
+          await page.locator("#files").innerText(),
+          /package-lock.json/,
+        );
+        assert.match(await page.locator("#files").innerText(), /src/);
+        const run = async (text) => {
+          await page.locator("#command").fill(text);
+          await page.locator("#send-command").click();
+        };
+        await run("npm ci");
+        await page.getByText("Command completed", { exact: true }).waitFor();
+        assert.match(await page.locator("#files").innerText(), /node_modules/);
+        await run("npm run dev");
+        await page
+          .getByText("Dev mode: Dev command started", { exact: false })
+          .waitFor();
+        await page.locator("#stop").click();
+        await page
+          .getByText("Command stopped", { exact: true })
+          .first()
+          .waitFor();
+        await run("npm run build");
+        await page.getByText("Command completed", { exact: true }).waitFor();
+        assert.match(await page.locator("#files").innerText(), /dist/);
+        assert.equal(await page.evaluate(() => window.mockBoots), 1);
+        await page.locator("#preview-build").click();
+        await page.getByText("Manual preview ready", { exact: true }).waitFor();
+        await page
+          .frameLocator("#preview")
+          .locator('[data-testid="ready"]')
+          .waitFor();
+        await page.locator("#command").press("ArrowUp");
+        assert.equal(
+          await page.locator("#command").inputValue(),
+          "npm run build",
+        );
+        await page.locator("#fixture").selectOption("vanilla");
+        await page
+          .getByText("Static source — use lightweight engine", { exact: true })
+          .waitFor();
+        assert.match(await page.locator("#files").innerText(), /index.html/);
+        assert.equal(await page.locator("#send-command").isDisabled(), true);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        console.log("Mock workspace verified", viewport);
+        await page.close();
+        continue;
+      }
       await page.locator("#run").click();
       await page.getByText("Resolving foo-99", { exact: true }).waitFor();
       assert.equal(await page.locator("#progress").getAttribute("value"), null);
@@ -133,36 +206,68 @@ try {
       "capabilities",
       await page.locator("#capabilities").innerText(),
     );
-    await page.locator("#fixture").selectOption(process.argv[2] || "vue-vite");
-    await page.locator("#run").click();
-    try {
-      await page.waitForFunction(
-        () =>
-          ["passed", "failed", "cancelled"].includes(
-            document.getElementById("status").textContent,
-          ),
-        {},
-        { timeout: 45000 },
-      );
-    } catch {
-      console.log("Observation timeout");
-    }
-    console.log(await page.locator("#log").innerText());
-    if ((await page.locator("#status").innerText()) === "passed") {
+    if (process.argv.includes("--manual-real")) {
+      await page.locator("#send-command").click({ trial: true });
+      for (const command of ["node --version", "npm run dev"]) {
+        await page.locator("#command").fill(command);
+        await page.locator("#send-command").click();
+        await page
+          .waitForFunction(
+            () =>
+              ["Command completed", "Command failed"].includes(
+                document.getElementById("status").textContent,
+              ),
+            {},
+            { timeout: 45000 },
+          )
+          .catch(() => {});
+        console.log(
+          "Manual",
+          command,
+          await page.locator("#status").innerText(),
+          await page.locator("#log").innerText(),
+        );
+        if (await page.locator("#send-command").isDisabled()) {
+          await page.locator("#stop").click();
+          await page.locator("#send-command").click({ trial: true });
+        }
+      }
+      await page.locator("#reset").click();
+      await page.getByText("Workspace reset", { exact: true }).waitFor();
+    } else {
       await page
-        .frameLocator("#preview")
-        .locator('[data-testid="ready"]')
-        .waitFor();
-      console.log("Preview verified");
+        .locator("#fixture")
+        .selectOption(process.argv[2] || "vue-vite");
+      await page.locator("#run").click();
+      try {
+        await page.waitForFunction(
+          () =>
+            ["passed", "failed", "cancelled"].includes(
+              document.getElementById("status").textContent,
+            ),
+          {},
+          { timeout: 45000 },
+        );
+      } catch {
+        console.log("Observation timeout");
+      }
+      console.log(await page.locator("#log").innerText());
+      if ((await page.locator("#status").innerText()) === "passed") {
+        await page
+          .frameLocator("#preview")
+          .locator('[data-testid="ready"]')
+          .waitFor();
+        console.log("Preview verified");
+      }
+      await page.locator("#stop").click();
+      await page
+        .getByText("Cleared", { exact: true })
+        .waitFor({ timeout: 15000 });
+      console.log(
+        "Diagnostic report:",
+        (await page.locator("#debug-log").textContent()).slice(0, 3000),
+      );
     }
-    await page.locator("#stop").click();
-    await page
-      .getByText("Cleared", { exact: true })
-      .waitFor({ timeout: 15000 });
-    console.log(
-      "Diagnostic report:",
-      (await page.locator("#debug-log").textContent()).slice(0, 3000),
-    );
   }
 } finally {
   await browser.close();
