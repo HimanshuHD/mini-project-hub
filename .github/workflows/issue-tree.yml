@@ -1,0 +1,57 @@
+name: Create native sub-issues
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Read phase headings from an issue, add one child, or use a saved Markdown plan
+        type: choice
+        options: [issue, single, plan]
+        default: issue
+        required: true
+      parent:
+        description: Parent number (e.g. 22). Leave blank only for saved plans
+        type: string
+      phase:
+        description: Optional phase number. Blank selects all phases
+        type: string
+      phases_only:
+        description: Create phase issues only, skipping their tasks
+        type: boolean
+        default: false
+      child:
+        description: Single mode only. New title or existing issue number including the hash
+        type: string
+      plan:
+        description: Plan mode only. Filename without .md from .github/issue-plans
+        type: string
+      apply:
+        description: Apply changes. Leave unchecked to preview without writing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: native-issue-tree
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node --test tests/issue-tree.test.js
+      - name: Preview or create native issue hierarchy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE_INPUT: ${{ toJSON(inputs) }}
+        run: node scripts/issue-tree.js
