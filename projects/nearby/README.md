@@ -1,6 +1,6 @@
 # Nearby
 
-**Current release · 1.3.1** — Use the browser directly or run the optional Node service on a trusted local network. The instructions below apply to this release.
+**Current release · 1.4.0** — Use the browser directly or run the optional Node service on a trusted local network. The instructions below apply to this release.
 
 ## Architecture and roadmap
 
@@ -21,21 +21,22 @@ Nearby is discovered from project.json. No import or build is needed. Open the c
 
 ## Browser only
 
-Open index.html in a WebRTC-capable browser on each device, or open Nearby from the Hub on both. No installation or build required. The dashboard thumbnail is non-interactive. Use Open tab. The first field accepts the other device’s full code, not a PIN. Choose files and press Send files to generate your own read-only offer. Use the icon at the right end of a field to copy it. Copy the full offer to the receiver through a private channel. The receiver pastes it and clicks Apply code, then returns the generated answer. Apply the answer on the sender and accept the request on the receiver. Codes contain connection details. Repeat for each batch. If a mobile file viewer blocks scripts, use the hosted Hub page or the server below.
+Open index.html or the Hub’s Open tab action on both devices. Choose **Local file transfer** on the dashboard. Keep both tabs open. Each tab has its own five-minute pairing window starting when it begins setup. Watch the earlier countdown.
 
-### Exchange browser codes by QR
+1. **Send** — Drop or choose the entire batch. Nearby creates a connection string automatically. Copy it privately or choose **Generate QR**.
+2. **Receive** — Paste the connection string or choose **Scan QR** and use the camera or a saved image. Select **Create answer**. Return the answer by copy or QR.
+3. **Send** — Paste or scan the answer and select **Apply answer**.
+4. **Receive** — Once the sender confirms, select **Sender has applied answer** if still shown. This starts connection checks using the sender’s addresses. Then review the request, **Accept** or **Decline**, and save accepted files.
 
-1. On the sender choose files, press **Send files**, then **Generate QR** next to Copy.
-2. On the receiver select **Scan QR**. Use the camera or choose a saved QR image. Press **Apply code** to generate the answer.
-3. Generate the answer QR on the receiver. Scan it on the sender and press **Apply code**. The receiver still needs to accept and save the files.
+The browser can connect automatically before confirmation. Connection checks have a separate 45-second timeout. Approval has a two-minute limit. **Transfers** shows progress and downloads for this tab. **Network settings** manages the device name and, on the host, displays network observations. **Create local server** shows setup instructions.
 
 Use Nearby’s scanner on both devices. A QR contains private WebRTC connection details, not a web link. Encoding and decoding happen locally. If the camera is blocked, use an HTTPS top-level tab or import an image. For long codes that do not fit, use Copy. Never share QR screenshots publicly.
 
 ## Join by six-digit code
 
-On the computer running Nearby, open the host-only link from the terminal. Choose **Connect a device**, select the Wi-Fi adapter if prompted and press **Generate 6-digit code**. On the other device open the displayed address ending in `/join`, enter all six digits and choose **Join room**. Each code works once within two minutes and allows five attempts. A new code replaces the previous one. Joining gives access to the full room link until the service restarts. Share only with trusted people.
+On the computer running Nearby, open the host-only link from the terminal. Choose **Local server → Connect a device**, select the Wi-Fi adapter if prompted and press **Generate 6-digit code**. On the other device open the displayed address ending in `/join`, enter all six digits and choose **Join room**. Each code works once within two minutes and allows five attempts. A new code replaces the previous one. Joining gives access to the full room link until the service restarts. Share only with trusted people.
 
-Select a participant, add files and send. The recipient must accept and save. The server passes WebRTC offers and answers between browsers automatically. The static GitHub Pages app has no shared lookup service, so it still needs the manual exchange described above.
+Choose Local file transfer → Send, add files, select a participant and send. The recipient must accept and save. The server passes WebRTC offers and answers between browsers automatically. The static GitHub Pages app has no shared lookup service, so it still needs the manual exchange described above.
 
 ## Automatic discovery
 
@@ -65,7 +66,7 @@ One transfer per tab, 50 files and 1 GB (1,000,000,000 bytes) total per batch. U
 
 Try a small text file first, with both devices awake, on the same trusted non-guest network. Open Nearby in separate full browser tabs. Allow local network access if prompted. Check whether the receiver sees Accept.
 
-- Before Accept, a room listing or QR exchange confirms signaling only. No WebRTC address means the browser found no route to advertise. Check browser permissions, reload and generate a fresh offer. Never reuse a previous answer.
+- Before Accept, a room listing or QR exchange confirms signaling only. No WebRTC address means the browser found no route to advertise. Check browser permissions, reload and generate a new connection string. Never reuse a previous answer.
 - If the direct connection fails, verify that the Wi-Fi network permits devices to communicate. The six-digit room service does not relay file bytes.
 - After Accept, note the last progress percentage and which device stopped. If the sender lacks a receipt, check the receiver for a saved or pending download before restarting.
 

@@ -1,5 +1,10 @@
 # Nearby
 
+## 1.4.0 · 2026-12-30
+
+- Add dashboard navigation, separate Send and Receive views, automatic connection strings and tab-local transfers.
+- Defer manual receiver address checks until confirmation, show pairing time beside the QR and distinguish expiry from connection failure. Room pairing stays automatic.
+
 ## 1.3.1 · 2026-12-30
 
 - Wait up to 12 seconds for WebRTC address gathering and reject empty connection details. Distinguish pairing, approval, transfer and receipt failures. Cap messages at 16 KiB or the negotiated maximum if smaller.
