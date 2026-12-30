@@ -44,6 +44,33 @@ export async function saveFolder(root, slug, files, staged = false) {
   }
 }
 
+export function entryDetails(files) {
+  const html = new TextDecoder()
+    .decode(files["index.html"])
+    .replace(/<!--[\s\S]*?-->/g, "");
+  if (typeof document !== "undefined") {
+    // An inert template reads markup without running scripts or loading assets.
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const root = template.content;
+    return {
+      runtime: root.querySelector('script[type="module" i]')
+        ? "vite"
+        : "static",
+      title: root.querySelector("title")?.textContent.trim() || "",
+      description:
+        root.querySelector('meta[name="description" i]')?.content.trim() || "",
+    };
+  }
+  return {
+    runtime:
+      /<script\b[^>]*\stype\s*=\s*(?:["']module["']|module(?=\s|>))/i.test(html)
+        ? "vite"
+        : "static",
+    title: html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1].trim() || "",
+    description: "",
+  };
+}
 // Both checkout paths must produce a project the catalog can discover.
 export function withManifest(files, title) {
   if (files["project.json"]) return files;
@@ -56,18 +83,17 @@ export function withManifest(files, title) {
   for (const path of paths)
     if (!path.split("/").every((s) => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(s)))
       throw Error("Rename this file before adding to the catalog: " + path);
-  const html = new TextDecoder().decode(files["index.html"]);
-  const module = /<script\b[^>]*\btype\s*=\s*["']?module\b/i.test(html);
+  const { runtime } = entryDetails(files);
   const meta = {
     schemaVersion: 1,
     id,
     title,
     visibility: "listed",
     entry: "index.html",
-    runtime: module ? "vite" : "static",
+    runtime,
     stack: paths.some((f) => f.endsWith(".vue"))
       ? "Vue"
-      : module
+      : runtime === "vite"
         ? "JavaScript"
         : "HTML",
     files: paths,

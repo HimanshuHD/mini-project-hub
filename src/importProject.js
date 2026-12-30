@@ -1,5 +1,5 @@
 import { buildAndTest } from "../projects/build-and-run/src/runner/buildService.js";
-import { withManifest } from "./checkout.js";
+import { withManifest, entryDetails } from "./checkout.js";
 import {
   fileFilter,
   readZip,
@@ -14,7 +14,7 @@ export async function readSource(input) {
   const filter = fileFilter(),
     files = Object.create(null);
   for (const file of input) {
-    const name = file.webkitRelativePath;
+    const name = file.webkitRelativePath || file.name;
     if (filter({ name, originalSize: file.size }))
       files[name] = new Uint8Array(await file.arrayBuffer());
   }
@@ -49,28 +49,27 @@ export function suggestions(files, fallback) {
     }
   }
   const str = (v) => (typeof v === "string" ? v : "");
-  const name = str(pkg.name).split("/").pop() || fallback;
+  const entry = entryDetails(files);
+  const packageName = str(pkg.name).split("/").pop();
+  const name = packageName || entry.title || fallback;
   const command = (key) => (str(pkg.scripts?.[key]) ? "npm run " + key : "");
-  let runtime = /<script\b[^>]*\btype\s*=\s*["']?module\b/i.test(
-    new TextDecoder().decode(files["index.html"]),
-  )
-    ? "vite"
-    : "static";
   const fields = {
-    title: name.replace(/[-_]/g, " "),
+    title: packageName
+      ? packageName.replace(/[-_]/g, " ")
+      : entry.title || fallback.replace(/[-_]/g, " "),
     folder: name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, ""),
     category: "",
-    description: str(pkg.description),
+    description: str(pkg.description) || entry.description,
     version: str(pkg.version),
     tags: Array.isArray(pkg.keywords)
       ? pkg.keywords.filter(str).join(", ")
       : "",
     buildCommand: command("build"),
     runCommand: command("dev") || command("start"),
-    runtime,
+    runtime: entry.runtime,
     icon: "",
   };
   const raw = files["project.json"];
@@ -127,7 +126,6 @@ export function prepare(files, fields, ids = []) {
   const meta = {
     ...decode(generated["project.json"]),
     title: title.trim(),
-    runtime,
     tags: tags
       .split(",")
       .map((t) => t.trim())
@@ -187,7 +185,7 @@ export function configFields(bytes) {
     if (typeof data[key] === "string") fields[key] = data[key];
   }
   if (!fields.title && typeof data.name === "string") fields.title = data.name;
-  if (["static", "vite"].includes(data.runtime)) fields.runtime = data.runtime;
+
   const tags = data.tags ?? data.keywords;
   if (typeof tags === "string") fields.tags = tags;
   else if (Array.isArray(tags) && tags.every((t) => typeof t === "string"))

@@ -6,6 +6,7 @@ import { snapshot, isHost } from "./network.mjs";
 const page = readFileSync(new URL("index.html", import.meta.url));
 const key = randomBytes(18).toString("hex"),
   peers = new Map();
+const links = [];
 const port = Number(process.env.PORT || 8787);
 setInterval(() => {
   for (const [id, p] of peers)
@@ -57,6 +58,7 @@ http
       res.end(
         JSON.stringify({
           host: isHost(req),
+          links: isHost(req) ? links : undefined,
           devices: [...peers]
             .filter(([k]) => k !== id)
             .map(([id, v]) => ({ id, name: v.name })),
@@ -82,6 +84,9 @@ http
       );
     }
     for (const a of Object.values(interfaces).flat())
-      if (a.family === "IPv4" && !a.internal)
-        console.log("http://" + a.address + ":" + port + "/#" + key);
+      if (a.family === "IPv4" && !a.internal) {
+        const link = "http://" + a.address + ":" + port + "/#" + key;
+        links.push(link);
+        console.log(link);
+      }
   });

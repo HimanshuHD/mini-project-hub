@@ -11,7 +11,7 @@
     "WebRTC",
     "local network"
   ],
-  "version": "1.2.0",
+  "version": "1.2.1",
   "visibility": "listed",
   "order": 5,
   "entry": "index.html",

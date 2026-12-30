@@ -38,17 +38,58 @@ try {
     await page.locator('iframe[title="Interactive preview"]').count(),
     0,
   );
+  const zone = form.locator("fieldset > :first-child");
+  for (const text of ["Folder", "Files", "ZIP file"])
+    assert(await button(zone, text).isVisible());
+  assert.equal(await form.getByLabel("Runtime").count(), 0);
+  await zone.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.items.add(
+      new File(
+        [
+          '<title>Orbit Map</title><meta name="description" content="Explore orbits"><script type="module"></script>',
+        ],
+        "index.html",
+      ),
+    );
+    el.dispatchEvent(
+      new DragEvent("drop", { dataTransfer: dt, bubbles: true }),
+    );
+  });
+  await form.getByText("Detected runtime · Vite").waitFor();
+  assert.equal(
+    await form.getByLabel("Project title").inputValue(),
+    "Orbit Map",
+  );
+  assert.equal(
+    await form.getByLabel("Description").inputValue(),
+    "Explore orbits",
+  );
+  assert.equal(
+    await form.getByLabel("Destination folder name").inputValue(),
+    "orbit-map",
+  );
+  await zone
+    .locator("input[multiple]:not([webkitdirectory])")
+    .setInputFiles({
+      name: "index.html",
+      mimeType: "text/html",
+      buffer: Buffer.from("<title>Plain page</title>"),
+    });
+  await form.getByText("Detected runtime · Static HTML").waitFor();
+  await button(form, "Cancel").click();
+  await button(page, "Add project").click();
   for (const label of [
     "Project title",
     "Description",
     "Tags",
     "Optional package.json",
-    "Destination folder",
+    "Destination folder name",
   ])
     assert(await form.getByLabel(label).isVisible(), label);
   await form.getByLabel("Project title").fill("Manual title");
   await form.getByLabel("Description").fill("My description");
-  await form.getByLabel("Destination folder").fill("example-demo");
+  await form.getByLabel("Destination folder name").fill("example-demo");
   await form.locator('[accept=".json"]').setInputFiles({
     name: "app.config.json",
     mimeType: "application/json",
