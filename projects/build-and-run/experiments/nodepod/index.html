@@ -66,6 +66,53 @@
         color: #e2e8f0;
         padding: 16px;
       }
+      #activity {
+        background: #17243a;
+        color: #e2e8f0;
+        padding: 12px 16px;
+        border-top: 1px solid #334155;
+      }
+      #activity-label {
+        overflow-wrap: anywhere;
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      .progress-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 8px;
+      }
+      progress {
+        flex: 1;
+        width: 100%;
+        height: 12px;
+        accent-color: #38bdf8;
+      }
+      #progress-value {
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      #diagnostics {
+        border-top: 1px solid #cbd5e1;
+        padding: 12px;
+      }
+      #diagnostics summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      #debug-log {
+        height: auto;
+        max-height: 40vh;
+        margin-top: 8px;
+        font-size: 12px;
+      }
+      #debug-count,
+      #copy-status {
+        font-size: 12px;
+        color: #475569;
+      }
       iframe {
         display: block;
         width: 100%;
@@ -100,7 +147,29 @@
     <main>
       <section>
         <h2>Console</h2>
-        <pre id="log" aria-live="polite"></pre>
+        <pre id="log" aria-label="Command output"></pre>
+        <div id="activity" hidden>
+          <div id="activity-label"></div>
+          <div class="progress-row">
+            <progress
+              id="progress"
+              max="100"
+              aria-label="Current command progress"
+            ></progress>
+            <span id="progress-value"></span>
+          </div>
+        </div>
+        <details id="diagnostics" hidden>
+          <summary>Debug details · <span id="debug-count"></span></summary>
+          <p>
+            Provider output and available exception stacks. Each output stream
+            retains its last 64 Ki characters; worker stacks may not be exposed.
+          </p>
+          <button id="copy-debug" type="button">Copy diagnostic report</button>
+          <button id="copy-raw" type="button">Copy raw output</button>
+          <span id="copy-status" role="status"></span>
+          <pre id="debug-log" aria-label="Diagnostic report"></pre>
+        </details>
       </section>
       <section>
         <h2>Built artifact preview</h2>

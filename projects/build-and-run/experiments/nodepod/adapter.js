@@ -1,3 +1,4 @@
+import { errorDetails, tail } from "./diagnostics.js";
 import { engineReporter } from "../../src/services/runtimeContract.js";
 
 export const reducedOptions = Object.freeze({
@@ -60,11 +61,32 @@ export function createNodepodEngine({
   artifact,
   probe,
   timeout = 90000,
+  onDiagnostic = () => {},
 }) {
   let pod,
     active = true,
     process,
     closed = false;
+  const emitDiagnostic = (record) => {
+    try {
+      onDiagnostic(record);
+    } catch {}
+  };
+  async function stage(label, work) {
+    const start = performance.now();
+    try {
+      const value = await work();
+      emitDiagnostic({ stage: label, elapsedMs: performance.now() - start });
+      return value;
+    } catch (error) {
+      emitDiagnostic({
+        stage: label,
+        elapsedMs: performance.now() - start,
+        error: errorDetails(error),
+      });
+      throw error;
+    }
+  }
   async function cleanup() {
     active = false;
     process?.kill();
@@ -94,37 +116,62 @@ export function createNodepodEngine({
           }
           return instance;
         });
-      await deadline(pending, ctx.signal, timeout, "Nodepod boot");
+      await stage("Nodepod boot", () =>
+        deadline(pending, ctx.signal, timeout, "Nodepod boot"),
+      );
       return report;
     },
     async start(ctx, report) {
       async function command(cmd, args) {
         const label = [cmd, ...args].join(" ");
         report.progress("Command", label);
-        const pending = pod.spawn(cmd, args).then((p) => {
-          if (!active || ctx.signal.aborted) {
-            p.kill();
-            throw Error("Runtime no longer active");
+        const started = performance.now();
+        let result,
+          failure,
+          stdout = "",
+          stderr = "";
+        try {
+          const pending = pod.spawn(cmd, args).then((p) => {
+            if (!active || ctx.signal.aborted) {
+              p.kill();
+              throw Error("Runtime no longer active");
+            }
+            process = p;
+            return p;
+          });
+          const p = await deadline(pending, ctx.signal, timeout, label);
+          function stream(channel, chunk) {
+            const text = String(chunk);
+            if (channel === "stdout") stdout = tail(stdout + text);
+            else stderr = tail(stderr + text);
+            // Preserve chunk boundaries and terminal controls; bound each event,
+            // but do not silently drop the remainder of large chunks.
+            for (let offset = 0; offset < text.length; offset += 4000)
+              report.progress(channel, text.slice(offset, offset + 4000));
           }
-          process = p;
-          return p;
-        });
-        const p = await deadline(pending, ctx.signal, timeout, label);
-        p.on("output", (chunk) =>
-          report.progress("stdout", String(chunk).slice(0, 1500)),
-        );
-        p.on("error", (chunk) =>
-          report.progress("stderr", String(chunk).slice(0, 1500)),
-        );
-        const result = await deadline(p.completion, ctx.signal, timeout, label);
-        process = null;
-        report.progress("Exit", label + ": " + result.exitCode);
-        if (result.exitCode !== 0) {
-          report.progress(
-            "Diagnostics",
-            String(result.stderr || result.stdout).slice(-2000),
-          );
-          throw Error(label + " failed with exit " + result.exitCode);
+          p.on("output", (chunk) => stream("stdout", chunk));
+          p.on("error", (chunk) => stream("stderr", chunk));
+          result = await deadline(p.completion, ctx.signal, timeout, label);
+          process = null;
+          report.progress("Exit", label + ": " + result.exitCode);
+          if (result.exitCode !== 0)
+            throw Error(label + " failed with exit " + result.exitCode);
+        } catch (error) {
+          failure = errorDetails(error);
+          throw error;
+        } finally {
+          emitDiagnostic({
+            stage: "Command",
+            command: label,
+            workdir: reducedOptions.workdir,
+            elapsedMs: performance.now() - started,
+            exitCode: result?.exitCode ?? null,
+            stdout: tail(result?.stdout),
+            stderr: tail(result?.stderr),
+            streamedStdout: stdout,
+            streamedStderr: stderr,
+            error: failure,
+          });
         }
       }
       await command("node", ["-e", "console.log('Nodepod process ready')"]);
@@ -143,13 +190,12 @@ export function createNodepodEngine({
         report.check("npm-test", "passed");
       }
       report.check("startup", "running");
-      const html = await deadline(
-        artifact(pod.fs),
-        ctx.signal,
-        timeout,
-        "Artifact",
+      const html = await stage("Artifact extraction", () =>
+        deadline(artifact(pod.fs), ctx.signal, timeout, "Artifact"),
       );
-      await deadline(probe(html, ctx.signal), ctx.signal, 15000, "Startup");
+      await stage("Startup probe", () =>
+        deadline(probe(html, ctx.signal), ctx.signal, 15000, "Startup"),
+      );
       report.check("startup", "passed");
       await cleanup();
       return { kind: "html", html, dispose() {} };

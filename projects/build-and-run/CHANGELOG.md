@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Render Nodepod streaming download progress in one live indicator and provide copyable, bounded command diagnostics with available exception stacks (#57).
+
 - Add an opt-in Nodepod reduced-mode feasibility lab and locked source fixtures, without changing the production runtime or admission (#57).
 
 - Introduce a provider-independent execution contract, source revision, ordered events, required checks and disposable browser engine; preserve the existing preview and staging workflow.

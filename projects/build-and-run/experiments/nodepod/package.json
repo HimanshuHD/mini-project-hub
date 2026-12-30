@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite preview --host 127.0.0.1 --port 4179 --strictPort",
     "build": "node build.mjs",
-    "test": "node --test adapter.test.js"
+    "test": "node --test *.test.js"
   },
   "dependencies": {
     "@r1ck404/nodepod": "1.11.2",

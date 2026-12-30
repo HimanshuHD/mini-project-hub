@@ -79,3 +79,54 @@ test("admission is rejected before boot", async () => {
   );
   assert.match((await run.start()).error, /cannot admit/);
 });
+
+test("nonzero command records actual completion and streamed output", async () => {
+  const records = [];
+  const engine = createNodepodEngine({
+    boot: async () => ({
+      async spawn(cmd) {
+        const fail = cmd === "npm";
+        return {
+          on(name, fn) {
+            if (name === "error" && fail) fn("streamed error");
+          },
+          kill() {},
+          completion: Promise.resolve({
+            exitCode: fail ? 7 : 0,
+            stderr: fail ? "provider stack\n at resolve" : "",
+          }),
+        };
+      },
+      async teardown() {},
+    }),
+    artifact: async () => "",
+    probe: async () => {},
+    onDiagnostic: (r) => records.push(r),
+  });
+  const result = await createExecutionRun(
+    await createRunInput(files),
+    engine,
+  ).start();
+  assert.equal(result.state, "failed");
+  const d = records.find((r) => r.exitCode === 7);
+  assert.match(d.command, /npm ci/);
+  assert.match(d.stderr, /at resolve/);
+  assert.equal(d.streamedStderr, "streamed error");
+  assert.match(d.error.stack, /failed with exit 7/);
+});
+test("boot rejection captures provider stack/cause", async () => {
+  const records = [];
+  const engine = createNodepodEngine({
+    boot: async () => {
+      throw Error("Boot denied", { cause: new Error("Network") });
+    },
+    onDiagnostic: (r) => records.push(r),
+  });
+  const result = await createExecutionRun(
+    await createRunInput(files),
+    engine,
+  ).start();
+  assert.equal(result.state, "failed");
+  assert.match(records[0].error.stack, /Boot denied/);
+  assert.match(records[0].error.cause.message, /Network/);
+});
