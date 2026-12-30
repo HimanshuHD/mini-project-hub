@@ -1,5 +1,9 @@
 # Nearby
 
+## 1.3.1 · 2026-12-30
+
+- Wait up to 12 seconds for WebRTC address gathering and reject empty connection details. Distinguish pairing, approval, transfer and receipt failures. Cap messages at 16 KiB or the negotiated maximum if smaller.
+
 ## 1.3.0 · 2026-12-30
 
 - Generate and scan browser offer and answer QR codes locally, with camera, image and text options.

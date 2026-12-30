@@ -1,6 +1,6 @@
 # Nearby app architecture
 
-**Status** — Proposed migration. The implementation baseline is 1.3.0. [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) owns the roadmap. [README](./README.md) covers running the current app.
+**Status** — Proposed migration. The implementation baseline is 1.3.1. [Nearby #5](https://github.com/HimanshuHD/mini-project-hub/issues/5) owns the roadmap. [README](./README.md) covers running the current app.
 
 ## Decision and rationale
 
