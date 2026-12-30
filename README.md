@@ -1,6 +1,6 @@
 # Mini Project Hub
 
-For planning, use the [native sub-issue workflow](.github/issue-plans/README.md) to expand an existing roadmap or add one child.
+For planning, use the [native sub-issue workflow](.github/issue-plans/README.md) to publish full Markdown briefs from each project’s `ISSUES.md`, expand a roadmap or add one child.
 
 Local Vue 3 + Vite workspace for trusted frontend ZIPs. Use Node 22.13+ (22.x) or Node 24+.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Create native sub-issues from a single `ISSUES.md` per project with stable IDs. Build and Run includes three phases and 21 tasks under #22.
+
 - Preview and create native GitHub issue hierarchies from an existing roadmap, one child or a saved plan.
 
 - Open Build and Run on a dedicated page while keeping the Hub add form separate.
