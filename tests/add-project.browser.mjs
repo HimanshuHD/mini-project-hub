@@ -49,19 +49,17 @@ try {
   await form.getByLabel("Project title").fill("Manual title");
   await form.getByLabel("Description").fill("My description");
   await form.getByLabel("Destination folder").fill("example-demo");
-  await form
-    .locator('[accept=".json"]')
-    .setInputFiles({
-      name: "app.config.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({
-          title: "Suggested",
-          category: "Tools",
-          tags: ["local", "demo"],
-        }),
-      ),
-    });
+  await form.locator('[accept=".json"]').setInputFiles({
+    name: "app.config.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        title: "Suggested",
+        category: "Tools",
+        tags: ["local", "demo"],
+      }),
+    ),
+  });
   await form.getByText("Remove app.config.json").waitFor();
   const root = await mkdtemp(join(tmpdir(), "demo-"));
   try {
@@ -96,9 +94,19 @@ try {
     .filter({ hasText: "Build and Run" })
     .click();
   const runner = page.frameLocator('iframe[title="Interactive preview"]');
-  await runner.locator(".runner").click();
+
   await runner.locator("input[type=file]").setInputFiles(zip);
   await button(runner, "Build and test").click();
+  await runner.getByRole("status").waitFor();
+  await runner.getByText("Preview ready", { exact: true }).waitFor();
+  const divider = runner.getByRole("separator");
+  await divider.press("Home");
+  assert.equal(await divider.getAttribute("aria-valuenow"), "300");
+  await divider.press("End");
+  assert.equal(
+    await divider.getAttribute("aria-valuenow"),
+    await divider.getAttribute("aria-valuemax"),
+  );
   const add = button(runner, "Add to Mini Hub");
   await add.click();
   await button(form, "Download ZIP").waitFor();
@@ -106,8 +114,9 @@ try {
     await form.getByLabel("Project title").inputValue(),
     "project demo",
   );
-  assert.equal(page.url(), url);
+  assert.equal(page.url(), url + "?preview=build-and-run");
   await page.setViewportSize({ width: 375, height: 760 });
+  await divider.waitFor({ state: "detached" });
   assert(await form.evaluate((el) => el.scrollWidth <= el.clientWidth));
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -117,15 +126,16 @@ try {
   assert(files[".hub-pending/project-demo/project.json"]);
   assert(files[".hub-pending/project-demo/package.json"]);
   await button(form, "Done").click();
-  await button(runner, "Close").click();
-  await runner.locator(".card:not(.runner)").first().click();
+  const saved = runner.getByLabel("Saved projects");
+  await saved.selectOption({ index: 0 });
+  await saved.selectOption({ index: 1 });
   assert(await add.isDisabled());
   await button(runner, "Rebuild and test").click();
   await add.click();
   await button(form, "Download ZIP").waitFor();
   await button(form, "Cancel").click();
   await page.goto(url + "?preview=build-and-run");
-  await runner.locator(".runner").click();
+
   await runner.locator("input[type=file]").setInputFiles({
     ...zip,
     buffer: Buffer.from(zipSync({ "index.html": strToU8("<body></body>") })),

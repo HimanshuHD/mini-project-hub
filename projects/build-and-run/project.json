@@ -24,6 +24,8 @@
     "src/runner/checks.js",
     "src/runner/db.js",
     "src/runner/files.js",
+    "src/runner/layout.js",
+    "src/runner/preview.js",
     "src/style.css",
     "tests/runner.test.js",
     "vite.config.js"

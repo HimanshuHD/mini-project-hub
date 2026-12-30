@@ -91,3 +91,66 @@ test("startup probe reports rendered content, blank output, errors and rejection
     "failed promise",
   ]);
 });
+
+import { split } from "../src/runner/layout.js";
+import { buildAndTest } from "../src/runner/buildService.js";
+test("pane bounds, narrow layout and proportional resizing", () => {
+  assert.equal(split(673, 0.4), null);
+  assert.equal(split(674, 0.4).left, 300);
+  assert.equal(split(1000, -1).left, 300);
+  assert.equal(split(1000, 2).left, 626);
+  assert.equal(split(1014, 0.4).left, 400);
+});
+test("reports real stages and never reports success after a failed startup", async () => {
+  const steps = [];
+  const compile = async (files, report) => {
+    report("Bundle modules", "main.js");
+    return "built";
+  };
+  const notify = (title) => steps.push(title);
+  await assert.rejects(
+    buildAndTest(
+      {},
+      compile,
+      async () => {
+        throw Error("blank");
+      },
+      notify,
+    ),
+    /blank/,
+  );
+  assert.deepEqual(steps, [
+    "Inspect project",
+    "Prepare build",
+    "Bundle modules",
+    "Test startup",
+  ]);
+  const result = await buildAndTest(
+    {},
+    compile,
+    async (html) => assert.equal(html, "built"),
+    notify,
+  );
+  assert.equal(result.staged, false);
+  assert.equal(steps.at(-1), "Startup passed");
+});
+
+import { instrument } from "../src/runner/preview.js";
+test("preview forwards output without modifying the downloadable build", () => {
+  const html = "<html><head></head><body>Ready</body></html>";
+  const output = instrument(html);
+  const messages = [];
+  const context = {
+    console: { log() {}, warn() {}, error() {}, info() {} },
+    setInterval() {},
+    addEventListener() {},
+    parent: { postMessage: (m) => messages.push(m) },
+  };
+  vm.runInNewContext(
+    output.split("<script>")[1].split("</script>")[0],
+    context,
+  );
+  context.console.log("App ready", 42);
+  assert.equal(messages[0].message, "App ready 42");
+  assert.equal(html.includes("runner:console"), false);
+});
