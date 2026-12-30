@@ -1,16 +1,9 @@
 <script setup>
-import { ref, shallowRef, onMounted, computed } from "vue";
-import { X, Play, FolderPlus, Trash2 } from "lucide-vue-next";
+import { ref, shallowRef, onMounted, onUnmounted, computed } from "vue";
+import { X, Play, Trash2 } from "lucide-vue-next";
 import { library } from "./db";
-import {
-  withManifest,
-  unpack,
-  sourceZip,
-  buildZip,
-  saveFolder,
-  slugFor,
-} from "./files";
-import { declaresTests, smokeTest } from "./checks";
+import { unpack, sourceZip, buildZip, slugFor } from "./files";
+import { buildAndTest } from "./buildService.js";
 import meta from "../../project.json";
 const dialog = ref(),
   entry = shallowRef(),
@@ -18,13 +11,38 @@ const dialog = ref(),
   error = ref(""),
   notice = ref(""),
   busy = ref(false),
-  adding = ref(false),
   name = ref(""),
   file = ref(),
   picker = ref();
 const passed = ref(false),
   staged = ref(false);
-const supported = !!window.showDirectoryPicker;
+
+// Only a connected host can receive a source ZIP, and only on an explicit click.
+const hub = shallowRef(null);
+function connect(event) {
+  if (
+    parent === window ||
+    event.source !== parent ||
+    event.data?.type !== "hub:connect" ||
+    !event.ports[0]
+  )
+    return;
+  hub.value?.close();
+  hub.value = event.ports[0];
+}
+window.addEventListener("message", connect);
+onUnmounted(() => {
+  window.removeEventListener("message", connect);
+  hub.value?.close();
+});
+function addToHub() {
+  if (!passed.value || busy.value || !entry.value || !hub.value) return;
+  hub.value.postMessage({
+    type: "hub:add",
+    name: entry.value.name,
+    source: entry.value.source,
+  });
+}
 const slug = computed(() => {
   try {
     return slugFor(name.value);
@@ -50,12 +68,11 @@ async function refresh() {
 }
 onMounted(async () => {
   await task(refresh);
-  if (new URLSearchParams(location.search).has("add")) open(true);
 });
-function open(add = false, p = null) {
+function open(p = null) {
   passed.value = false;
   staged.value = false;
-  adding.value = add;
+
   entry.value = p;
   name.value = p?.name || "";
   file.value = null;
@@ -75,11 +92,9 @@ function run() {
     if (!input || input.size > 52428800)
       throw Error("Select a ZIP up to 50 MB.");
     const files = unpack(new Uint8Array(await input.arrayBuffer()));
-    const { compile } = await import("./compiler");
-    const html = await compile(files);
-    staged.value = declaresTests(files);
-    notice.value = "Running startup test…";
-    await smokeTest(html);
+    notice.value = "Building and checking startup…";
+    const { html, staged: pendingTests } = await buildAndTest(files);
+    staged.value = pendingTests;
     const p = {
       id: entry.value?.id || crypto.randomUUID(),
       created: Date.now(),
@@ -101,31 +116,6 @@ function download(blob, suffix) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-function save() {
-  task(async () => {
-    if (!passed.value) throw Error("Run the tests first.");
-    const key = slugFor(name.value);
-    const root = supported
-      ? await window.showDirectoryPicker({ mode: "readwrite" })
-      : null;
-    const files = withManifest(
-      unpack(new Uint8Array(await entry.value.source.arrayBuffer())),
-      name.value.trim(),
-    );
-    const folder = staged.value ? ".hub-pending/" : "projects/";
-    if (root) await saveFolder(root, key, files, staged.value);
-    else download(sourceZip(files, folder + key + "/"), "-checkout");
-    notice.value =
-      (root
-        ? "Saved " + folder + key + "/ locally."
-        : "Extract the ZIP into your checkout.") +
-      (staged.value
-        ? " Review the scripts, then run npm run admit -- " +
-          key +
-          " in the Hub root."
-        : " Review, commit and push to main to publish.");
-  });
-}
 function remove() {
   if (confirm("Delete this browser copy?"))
     task(async () => {
@@ -144,7 +134,7 @@ function remove() {
       </section>
       <section class="meta">Choose a ZIP to get started</section>
     </button>
-    <button class="card" v-for="p of items" :key="p.id" @click="open(false, p)">
+    <button class="card" v-for="p of items" :key="p.id" @click="open(p)">
       <div class="shot"><Play /></div>
       <section>
         <strong>{{ p.name }}</strong>
@@ -163,19 +153,13 @@ function remove() {
     "
   >
     <section>
-      <h2>{{ entry?.name || (adding ? "Add project" : "Build and Run") }}</h2>
+      <h2>{{ entry?.name || "Build and Run" }}</h2>
       <button :disabled="busy" aria-label="Close" @click="dialog.close()">
         <X />
       </button>
     </section>
     <form v-if="!entry" @submit.prevent="run">
-      <p>
-        {{
-          adding
-            ? "Preview your ZIP, then save its source to a local Mini Project Hub checkout."
-            : "HTML, JavaScript or Vue. Files stay in this browser."
-        }}
-      </p>
+      <p>HTML, JavaScript or Vue. Files stay in this browser.</p>
       <button
         type="button"
         class="drop"
@@ -207,15 +191,23 @@ function remove() {
         {{
           passed
             ? "Build and startup test passed."
-            : "Build and test before adding this project."
+            : "Rebuild to check startup again."
         }}
         {{
           passed && staged
-            ? "npm tests pending. Stage the project for local verification."
+            ? "This project also declares npm tests. Run them locally."
             : ""
         }}
       </p>
       <footer>
+        <button
+          v-if="hub"
+          class="primary"
+          :disabled="busy || !passed"
+          @click="addToHub"
+        >
+          Add to Mini Hub
+        </button>
         <button :disabled="busy" @click="run">
           {{ busy ? "Working…" : "Rebuild and test" }}</button><button
           @click="download(entry.source, '-source')"
@@ -224,11 +216,7 @@ function remove() {
         ><button @click="download(buildZip(entry.html), '-build')">
           Build ZIP
         </button>
-        <button :disabled="busy || !passed" @click="adding = !adding">
-          <FolderPlus />{{
-            staged ? "Stage for npm tests" : "Add to checkout"
-          }}</button
-        ><button
+        <button
           :disabled="busy"
           aria-label="Delete browser copy"
           @click="remove"
@@ -236,26 +224,6 @@ function remove() {
           <Trash2 />
         </button>
       </footer>
-      <div v-if="adding && passed">
-        <p>
-          Choose your local mini-project-hub root. Review files before pushing
-          to main. Published projects and source ZIPs are public.
-        </p>
-        <footer>
-          <input aria-label="Folder name" v-model="name" maxlength="80" />{{
-            staged ? ".hub-pending" : "projects"
-          }}/{{ slug || "choose-a-valid-name" }}/
-          <button
-            class="primary"
-            :disabled="busy || !slug || !passed"
-            @click="save"
-          >
-            {{
-              supported ? "Choose checkout and save" : "Download project folder"
-            }}
-          </button>
-        </footer>
-      </div>
     </template>
     <p role="status" v-if="notice">{{ notice }}</p>
     <p role="alert" v-if="error">{{ error }}</p>

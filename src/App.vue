@@ -22,10 +22,44 @@ const list = ref([]),
   busy = ref(false),
   id = ref(),
   mode = ref("Preview");
-const importer = computed(() =>
-  list.value.find((p) => p.externalImport && p.url),
-);
+import AddProject from "./AddProject.vue";
+const importer = ref();
 const selected = computed(() => list.value.find((p) => p.id === id.value));
+const isRunner = (p) => (p?.catalogId || p?.id) === "build-and-run";
+const preview = ref();
+let channel;
+function disconnectRunner() {
+  channel?.close();
+  channel = null;
+}
+function connectRunner(event) {
+  disconnectRunner();
+  const frame = event.currentTarget,
+    project = selected.value;
+  if (!isRunner(project) || !project.url || !modal.value.open) return;
+  const { port1, port2 } = new MessageChannel();
+  channel = port1;
+  port1.onmessage = ({ data }) => {
+    if (
+      channel !== port1 ||
+      preview.value !== frame ||
+      !modal.value.open ||
+      !isRunner(selected.value) ||
+      data?.type !== "hub:add" ||
+      !(data.source instanceof Blob) ||
+      typeof data.name !== "string"
+    )
+      return;
+    importer.value.open(data);
+  };
+  frame.contentWindow.postMessage(
+    { type: "hub:connect" },
+    new URL(project.url, location.href).origin,
+    [port2],
+  );
+}
+let launchRunner =
+  new URLSearchParams(location.search).get("preview") === "build-and-run";
 const shown = computed(() =>
   list.value.filter((p) =>
     [p.name, p.description, p.stack, ...(p.tags || [])]
@@ -46,6 +80,13 @@ async function refresh() {
       list.value = data.sort(
         (a, b) => (a.order ?? -1) - (b.order ?? -1) || b.created - a.created,
       );
+    if (launchRunner) {
+      const runner = list.value.find((p) => isRunner(p) && p.url);
+      if (runner) {
+        launchRunner = false;
+        open(runner);
+      }
+    }
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -55,6 +96,7 @@ async function refresh() {
 }
 refresh();
 onUnmounted(() => {
+  disconnectRunner();
   seq++;
   clearTimeout(timer);
 });
@@ -118,18 +160,18 @@ async function act(action, p) {
       <small
         >● &nbsp; {{ pages ? "Project gallery" : "Local workspace" }}</small
       >
-      <a
-        v-if="importer"
+      <button
         style="margin-left: auto"
         class="primary"
         title="Add project"
         aria-label="Add project"
-        :href="importer.url + '?add=1'"
+        @click="importer.open()"
       >
         <Plus />
-      </a>
+      </button>
     </nav>
   </header>
+  <AddProject ref="importer" :ids="list.map((p) => p.catalogId || p.id)" />
   <main>
     <section>
       <h1>
@@ -186,6 +228,7 @@ async function act(action, p) {
     ref="modal"
     :class="{ wide: selected }"
     @close="
+      disconnectRunner();
       id = null;
       error = '';
     "
@@ -206,7 +249,7 @@ async function act(action, p) {
         >
           {{ tab }}</button><a
           v-if="selected.url"
-          :href="selected.url"
+          :href="isRunner(selected) ? '?preview=build-and-run' : selected.url"
           target="_blank"
           rel="noopener"
           >Open tab <ArrowUpRight
@@ -215,6 +258,8 @@ async function act(action, p) {
       <iframe
         v-if="mode === 'Preview' && selected.url"
         :key="selected.version"
+        ref="preview"
+        @load="connectRunner"
         :src="selected.url"
         sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
         title="Interactive preview"

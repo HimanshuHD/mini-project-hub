@@ -10,7 +10,6 @@
   "runtime": "vite",
   "entry": "index.html",
   "visibility": "listed",
-  "externalImport": true,
   "files": [
     "CHANGELOG.md",
     "README.md",
@@ -19,6 +18,7 @@
     "package.json",
     "src/main.js",
     "src/runner/Runner.vue",
+    "src/runner/buildService.js",
     "src/runner/bundle.js",
     "src/runner/compiler.js",
     "src/runner/checks.js",

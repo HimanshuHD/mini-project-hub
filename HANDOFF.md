@@ -9,12 +9,12 @@ Manage independently runnable projects in a Vue 3 + Vite hub with a local Node.j
 ## Snapshot · 30 Dec 2026
 
 - **On main** — PR #7 added the issue-first workflow, #2 added Build and Run and #8 added catalog discovery.
-- **Catalog** — Nearby supports manual pairing and a portable Node service (node portable.mjs). Test host-only observations on physical networks under #5. Desktop packaging is deferred under #13. Build and Run now lives in projects/build-and-run with standalone tests and its own project.json. The Pages + shortcut uses externalImport and ?add=1.
+- **Catalog** — Nearby supports manual pairing and a portable Node service (node portable.mjs). Test host-only observations on physical networks under #5. Desktop packaging is deferred under #13. Build and Run now lives in projects/build-and-run with standalone tests and its own project.json. The Hub + opens an in-place dialog.
 - **Open bugs and checks** — No confirmed bug recorded here. Test browser permissions and persistence (#2), mobile gallery and deployment (#8), and transfers between real devices (#3).
-- **Next** — Extend the + form for external imports. Defer editing existing project metadata to a later workflow. Verify a plain HTML ZIP imports without npm and a package-based folder offers editable script suggestions.
+- **PR #12** — The Hub + opens metadata, folder/ZIP and optional JSON inputs immediately. The Hub and standalone ZIP preview use the same buildService.js. Test the selected source before saving. Packages declaring npm tests still require local admission. Verify browser permissions and mobile layout after merge. Existing metadata editing remains separate.
 
 ## Switching tools
 
 Check [live PRs](https://github.com/HimanshuHD/mini-project-hub/pulls) and the linked issue before editing. Use separate branches for parallel tasks. Record unfinished work and checks in the issue. At handoff, refresh only changed lines against the latest main and preserve other contributors’ updates.
 
-Build and Run is tagged Required. Use the + shortcut for external imports. Projects with npm tests stage in .hub-pending/ until npm run admit -- <slug> succeeds. Check all listed projects with npm run check:projects.
+Build and Run is tagged Required. Use + for external imports or Add to Mini Hub after a passing Build and Run preview. Both paths share the Hub form. Projects with npm tests stage in .hub-pending/ until npm run admit -- <slug> succeeds. Check all listed projects with npm run check:projects.

@@ -2,12 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { zipSync, strToU8 } from "fflate";
-import {
-  unpack,
-  slugFor,
-  saveFolder,
-  withManifest,
-} from "../src/runner/files.js";
+import { unpack, slugFor } from "../src/runner/files.js";
 import { bundle } from "../src/runner/bundle.js";
 import { build } from "esbuild-wasm";
 const zip = (entries) =>
@@ -37,17 +32,6 @@ test("unwrap once, omit hidden files and dependencies, reject ambiguous or unsaf
   assert.equal(slugFor("My App"), "my-app");
   assert.throws(() => slugFor("Focus"));
 });
-test("checkout rejects an existing project before writing", async () => {
-  const root = {
-    getFileHandle: async () => ({
-      getFile: async () => ({
-        text: async () => '{"name":"mini-project-hub"}',
-      }),
-    }),
-    getDirectoryHandle: async () => new Map([["old", 1]]),
-  };
-  await assert.rejects(saveFolder(root, "old", {}), /already exists/);
-});
 test("bundle Vue, Pinia, TS, scoped styles and nested imports with WebAssembly", async () => {
   const vue = await readFile(
     "node_modules/vue/dist/vue.esm-browser.prod.js",
@@ -74,19 +58,6 @@ test("bundle Vue, Pinia, TS, scoped styles and nested imports with WebAssembly",
   assert.match(result.js, /runner-test/);
   assert.match(result.js, /data-v-/);
 });
-test("checkout adds catalog metadata without requiring npm and preserves existing manifests", () => {
-  const files = withManifest(
-    { "index.html": strToU8("<h1>Hi</h1>") },
-    "Hello World",
-  );
-  const meta = JSON.parse(new TextDecoder().decode(files["project.json"]));
-  assert.equal(meta.id, "hello-world");
-  assert.equal(meta.runtime, "static");
-  assert.deepEqual(meta.files, ["index.html"]);
-  assert.equal(withManifest(files, "New folder"), files);
-  assert.throws(() => withManifest({}, "demo-build"));
-});
-
 import { declaresTests, probe } from "../src/runner/checks.js";
 import vm from "node:vm";
 test("plain HTML needs no npm command, npm projects stage when tests exist", () => {
