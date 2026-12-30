@@ -10,6 +10,36 @@ Keep a fast browser path for simple frontends. Select more capable runtimes only
 
 The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. All new engines, provider choices and delivery phases below are proposals. The Hub owns project registration, catalog publication and navigation. Build and Run owns the execution experience, reusable checks and temporary application lifecycle.
 
+## Technology stack and deployment boundary
+
+| Layer | Technology in use |
+| --- | --- |
+| Frontend | Vue 3.5.48, Composition API and JavaScript |
+| Toolchain | Vite 7.3.8 and Vue plugin 6.1.2; relative base `./` |
+| Styling and icons | CSS, Lucide Vue |
+| Uploaded frontend compilation | esbuild-wasm 0.28.2, Vue SFC compiler 3.5.48, bundled Pinia 3.0.4 |
+| Archives and local storage | fflate, mrmime, IndexedDB |
+| Testing | Node test runner; Hub Playwright integration |
+| Tooling runtime | Node 22.13+ on 22.x or Node 24+; npm lockfile |
+| Future execution providers | Browser Node candidate and opted-in local Node; selection remains in Phase 1 |
+
+Exact dependencies live in the runner's [package.json](package.json) and [lockfile](package-lock.json). No new runtime provider, router or state library is introduced in this first infrastructure slice.
+
+The Pages builder now executes the runner as an independent package from the same reviewed source archive that is delivered for download.
+
+```mermaid
+flowchart TD
+  A[Hub Vite build] --> D[Pages artifact]
+  B[Runner source archive] --> C[Clean temporary directory]
+  C --> E[npm ci]
+  E --> F[npm test]
+  F --> G[npm run build]
+  G --> D
+  D --> H[Hub and runner URLs]
+```
+
+Runner source is extracted to OS temporary storage outside the repository so imports cannot fall back to Hub dependencies. Its own Vite config builds relative asset URLs. A failed install, test or build fails artifact assembly. The independently built output and source/build ZIPs preserve the existing public path and iframe integration. Existing consumer publication is a compatibility step until the on-demand launch migration under #49–#51.
+
 ## Current implementation
 
 A user can open a ZIP in the standalone runner, or open the Hub's **+** form with a ZIP or folder. The Hub form keeps its own metadata and detected runtime. Both paths use the same browser build service.
@@ -125,7 +155,7 @@ If the browser runtime fails feasibility, retain the compiler and local admissio
 
 ## Project publication and temporary launch
 
-**Today** the Hub validates listed projects, runs supported declared tests, builds static consumer output with its toolchain and publishes it through Pages.
+**Today** the Hub validates listed projects and retains legacy consumer builds and tests. The Required runner uses its own lockfile, npm scripts and Vite config in a clean extracted source directory; its tested output is assembled alongside the Hub.
 
 **Target** separates admission, infrastructure deployment and consumer runtime. Admission tests are executed explicitly for the exact source before registration. The Pages workflow builds and tests the Hub and Required runner with their own package commands and packages only reviewed listed consumer source. It never executes consumer npm scripts. Include only source approved for public delivery and validated allowlisted files. Keep credentials, private entries, dependency caches and generated artifacts out.
 

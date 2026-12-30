@@ -58,7 +58,7 @@ The current API is `buildAndTest(files, compile, probe, report)`. Tests can inje
 
 - Hub `src/App.vue` hosts the runner at `?preview=build-and-run` and owns the message channel. Preserve the active frame, port and origin checks. The previewed user app must never receive the Hub port.
 - Hub `src/AddProject.vue`, `src/SourceDrop.vue` and `src/importProject.js` own upload, runtime detection, metadata review and verification. The runner must not import these modules.
-- Hub `src/checkout.js` writes the reviewed file set or provides a folder ZIP. Hub `scripts/admit.js` handles trusted local admission. Hub `server/catalog.js` discovers manifests and `scripts/pages.js` generates the published gallery.
+- Hub `src/checkout.js` writes the reviewed file set or provides a folder ZIP. Hub `scripts/admit.js` handles trusted local admission. Hub `server/catalog.js` discovers manifests and `scripts/pages.js` generates the published gallery. For the Required runner, `scripts/required-runner.js` extracts the allowlisted ZIP outside the repository, runs the package install, tests and production build, copies only its dist into the Pages output and cleans up the temporary source in all cases. Other consumers retain the legacy build path until #49–#51.
 - Keep the standalone runner's package and lockfile independent. Test both the Hub build context and the extracted package because dependency resolution can differ.
 
 ## Technology choices

@@ -6,7 +6,7 @@
   "description": "Build and preview a ZIP in your browser. Save projects locally or export the source and build.",
   "order": 0,
   "version": "1.0.0",
-  "stack": "Vue + WebAssembly",
+  "stack": "Vue 3 + Vite + WebAssembly",
   "runtime": "vite",
   "entry": "index.html",
   "visibility": "listed",

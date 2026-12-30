@@ -47,4 +47,4 @@ npm test
 npm run dev
 ```
 
-For a production check, run `npm run build` followed by `npm run preview`. Serve the compiled dist folder over HTTP. The runner's own dependencies are installed here once. Uploaded projects use the browser compiler separately.
+For a production check, run `npm run build` followed by `npm run preview`. The Hub Pages build also extracts this same source archive into a clean temporary directory, installs its lockfile with npm ci, runs npm test and npm run build, then places the independent dist output under the Hub’s projects/build-and-run/ URL. The source and built downloads contain no node_modules. The Hub’s dependencies are not available to the standalone package. Serve the compiled dist folder over HTTP. The runner's own dependencies are installed here once. Uploaded projects use the browser compiler separately.

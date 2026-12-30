@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Produce the Pages runner and build ZIP using the standalone package scripts, dependencies and Vite configuration in a clean temporary source directory.
+
 - Document the reusable execution core, independent runner release and temporary catalog launches. Implementation remains planned.
 
 - Show build progress and sandbox output in a dedicated console with a resizable preview.
