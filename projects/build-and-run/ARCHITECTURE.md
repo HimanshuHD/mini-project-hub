@@ -6,7 +6,7 @@
 
 Adopt the [Hub-wide on-demand architecture](https://github.com/HimanshuHD/mini-project-hub/blob/main/ARCHITECTURE.md). The Hub and Required Build and Run are permanent, independently built Vue/Vite applications in one repository and one Pages artifact. Every consumer mini project is a temporary application launched on request from an approved source archive or upload. The runner owns the shared execution core and may be downloaded and run independently. The target main Pages deployment never installs, tests or builds consumer projects. Current Pages still retains compatibility builds until #49–#51.
 
-Keep a fast browser path for simple frontends. Select more capable runtimes only when the project requires them and the environment supports them. Start with a WebContainers feasibility study. Reserve native dependencies, host networking and persistent servers for an explicitly approved local environment.
+**Multi-engine decision (approved 31 Dec 2026):** retain the lightweight esbuild WebAssembly engine for compatible frontend projects; evaluate WebContainers for dependency-based Node.js projects; retain an explicitly authorized local Node.js companion for host-specific workloads. Select more capable runtimes only when the project requires them and the environment supports them. The architecture direction is approved, but provider adoption and hosting are not yet approved; #34 records the final evidence-based decision. Start with a WebContainers feasibility study. Reserve native dependencies, host networking and persistent servers for an explicitly approved local environment.
 
 The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. [PR #54](https://github.com/HimanshuHD/mini-project-hub/pull/54) adds source analysis; [PR #55](https://github.com/HimanshuHD/mini-project-hub/pull/55) adds the common runtime contract and first browser adapter. Additional engines, provider choices and on-demand consumer launches remain proposals. The Hub owns project registration, catalog publication and navigation. Build and Run owns the execution experience, reusable checks and temporary application lifecycle.
 
@@ -157,6 +157,30 @@ flowchart TD
 ```
 
 The [code architecture](CODE_ARCHITECTURE.md) describes module dependencies, and the [runtime architecture](RUNTIME_ARCHITECTURE.md) describes execution states, ordered event handling and teardown.
+
+## Approved multi-engine routing model
+
+```mermaid
+flowchart TD
+  A[Upload ZIP or select catalog project] --> B[Project analyzer]
+  B --> C{Project requirements and capability review}
+  C -->|Compatible frontend| D[esbuild WebAssembly engine]
+  C -->|Compatible npm or Node.js| E[WebContainer candidate]
+  C -->|Native or host-specific| F[Local companion candidate]
+  C -->|Unavailable or ambiguous| X[Explain blocker or review]
+  D --> G[Common runtime contract]
+  E -.-> G
+  F -.-> G
+  G --> H[Unified console]
+  G --> I[Application preview]
+  G --> J[Verification result]
+  classDef ready fill:#d1fae5,stroke:#059669,color:#064e3b
+  classDef future fill:#e0e7ff,stroke:#6366f1,color:#312e81,stroke-dasharray:5 4
+  class D ready
+  class E,F future
+```
+
+Solid engine paths are implemented; dashed engine paths are experimental or planned. The analyzer provides evidence, not permission to run a more privileged engine. Do not silently escalate, install or publish. The [runtime feasibility matrix](RUNTIME_ARCHITECTURE.md#fixture-benchmark-and-provider-spike-31) records the nine actual fixtures and the current blockers.
 
 ## Proposed architecture
 

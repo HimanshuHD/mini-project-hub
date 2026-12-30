@@ -155,6 +155,26 @@ flowchart TD
 4. Capability detection is implemented in #29. Next evaluate a disabled-by-default experimental adapter in #31–#33. Load optional dependencies only after selection.
 5. Update the source allowlist, tests, README and change log in the same change as any file move. Remove compatibility paths only after checking all callers.
 
+## Repository-only experiments (#31)
+
+`experiments/fixtures/generate.mjs` creates nine named source ZIPs with committed lockfiles in an explicit output directory; `benchmark.mjs` drives the existing standalone runner with those same ZIPs. `experiments/webcontainer/` is an independent experimental Vite package with its own provider dependency and lockfile, adapter contract tests, local capability gate and fixture preview harness. It imports the runtime contract, never the reverse. The production package and manifest do not include experimental files or the provider dependency.
+
+From the repository after clean Hub and runner installs:
+
+```sh
+node projects/build-and-run/experiments/fixtures/generate.mjs --output /tmp/runner-fixtures
+CHROMIUM_PATH=/path/to/chromium node projects/build-and-run/experiments/fixtures/benchmark.mjs /tmp/runner-fixtures
+cd projects/build-and-run/experiments/webcontainer
+npm ci
+npm test
+npm run dev
+# In a supported local browser select the generated Vue 3 + Vite.zip, run, stop and retry.
+# Optional headless inspection from the repository-only experiment:
+CHROMIUM_PATH=/path/to/chromium node probe.browser.mjs "/tmp/runner-fixtures/Vue 3 + Vite.zip"
+```
+
+Only run reviewed trusted fixtures. The provider experiment needs a supported browser and trusted network access. The [runtime architecture benchmark](RUNTIME_ARCHITECTURE.md#fixture-benchmark-and-provider-spike-31) records measured results and blockers.
+
 ## Verification checklist
 
 - Run npm ci, npm test and npm run build in the standalone source. Repeat from an extracted catalog ZIP outside the repository.

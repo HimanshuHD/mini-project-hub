@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>WebContainer feasibility</title>
+    <style>
+      body {
+        font: 16px system-ui;
+        margin: 20px;
+        color: #152638;
+      }
+      button,
+      input {
+        margin: 8px;
+      }
+      pre {
+        white-space: pre-wrap;
+        height: 420px;
+        overflow: auto;
+        background: #142033;
+        color: #e8f0f7;
+        padding: 12px;
+      }
+      iframe {
+        width: 100%;
+        height: 280px;
+        border: 1px solid #aaa;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>WebContainer feasibility (local only)</h1>
+    <p>
+      Use the generated trusted Vue 3 + Vite fixture. This is not a production
+      launcher.
+    </p>
+    <input type="file" accept=".zip" id="source" /><button id="run">
+      Run fixture</button
+    ><button id="stop">Stop and dispose</button
+    ><button id="negative">Run broken dependency</button>
+    <p id="status">Idle</p>
+    <pre id="log"></pre>
+    <iframe
+      title="Fixture preview"
+      id="preview"
+      sandbox="allow-scripts allow-same-origin"
+    ></iframe>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
