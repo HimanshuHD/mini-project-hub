@@ -1,0 +1,109 @@
+# Build and Run · Execution and isolation
+
+[App architecture](ARCHITECTURE.md) · [Code architecture](CODE_ARCHITECTURE.md) · [User guide](README.md)
+
+## Current execution limits
+
+The runner accepts trusted frontend ZIPs up to 50 MiB compressed, 150 MiB expanded and 5,000 entries. Hidden files, dependencies and common generated outputs are filtered. Input filtering does not guarantee that a project is safe or free of secrets.
+
+The startup probe waits for load and a short rendering interval. It checks initial content, errors, failed resources and unhandled rejections. The probe times out after 12 seconds. The visible preview has a separate 20-second load timeout. Background jobs and later behavior require additional testing. These limits belong to the browser path and are unsuitable defaults for package installation.
+
+The console displays stage events and selected preview output. The sandbox allows scripts. It is neither a host shell nor a guarantee of network isolation. Project code can make requests. Only open trusted inputs.
+
+## Proposed execution plan
+
+Keep the detected publishing runtime separate from the execution engine. A Vite project may preview through the browser compiler while still needing a clean npm build for publication.
+
+| Signal | Plan | If the plan cannot run |
+| --- | --- | --- |
+| HTML and local browser files | Use the lightweight path with no installation | Identify missing assets or invalid entry |
+| Imports fit the bundled compiler | Compile supported modules in memory | Report unsupported transforms or dependencies |
+| Package scripts, external dependencies or custom plugins needed | Offer a compatible npm engine after capability checks | Keep local instructions available |
+| Native addon, LAN service or host-specific binary | Require approved local execution | Explain the host requirement and stop |
+| Ambiguous workspace, conflicting lockfiles or unknown package manager | Ask for a project root or corrected source | Do not guess an install command |
+| Unsupported isolation, denied permission or insufficient resources | Block the affected capability | Keep source export available and avoid automatic escalation |
+
+### Run contract
+
+| Record | Minimum proposed fields |
+| --- | --- |
+| Input | Project root, normalized files, source revision and requested operation |
+| Plan | Engine, capability evidence, package manager, commands, consent requirements and applicable checks |
+| Event | Run ID, increasing sequence, timestamp, stage, severity, output stream and sanitized message |
+| Check | Name, required flag, state, elapsed time, exit code when applicable and diagnostic |
+| Result | Run ID, source revision, effective plan, check results, preview handle and artifact references |
+
+A source revision represents the exact files selected for execution. Changing a file, external package configuration, lockfile or execution plan invalidates the corresponding approval. UI-only metadata edits should not reinstall dependencies. The Hub must verify the actual source it accepts.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Inspect
+  Inspect --> Blocked: unsupported
+  Inspect --> Review: permissions needed
+  Inspect --> Running: browser path
+  Review --> Cancelled: denied
+  Review --> Running: approved
+  Running --> Failed: required step failed
+  Running --> Cancelled: stop requested
+  Running --> Preview: startup passed
+  Preview --> Pending: local tests required
+  Preview --> Eligible: all checks passed
+  Pending --> Eligible: matching tests passed
+  Pending --> Failed: test failed
+  Eligible --> Inspect: source changed
+  Blocked --> Inspect: corrected input
+  Failed --> Inspect: retry
+  Cancelled --> Inspect: restart
+```
+
+Eligibility permits a user-initiated handoff. It never grants write or publication permission. Pending local tests allow staging only. Rebuilds create a new run ID. Ignore late messages from superseded runs.
+
+### Package and process policy
+
+1. Determine project root, lockfile, package manager, scripts, expected output and compatibility. Start with one supported npm root. Defer workspaces and other package managers until tested.
+2. Show the exact commands, working directory, requested access and whether install hooks can run. Require explicit approval before executing uploaded scripts. Never interpolate user fields into a shell.
+3. Prefer a clean locked install for supported npm projects. Flag missing or inconsistent locks. Do not silently rewrite a lockfile. If an unlocked preview is allowed, distinguish it from a reproducible release.
+4. Run required commands in the reviewed order. A project may need a build before tests. Treat nonzero exits, missing required scripts and timeouts as failures. Do not invent a passing npm test for an app with no test script.
+5. Wait for server readiness and application startup separately. A listening port alone cannot demonstrate a working UI. Stream stdout and stderr with bounded retention. Preserve the first actionable error.
+6. Stop processes, close ports and message channels, release preview URLs and remove temporary files on cancellation or replacement. Keep deliberate user saves separate from disposable workspaces.
+
+## Browser runtime feasibility
+
+WebContainers are a candidate for compatible Node workloads. Verify the following on the actual deployment before committing to a provider.
+
+| Study | Evidence required |
+| --- | --- |
+| Hosting and isolation | Record response headers, secure context, crossOriginIsolated and SharedArrayBuffer availability for the top-level Hub, embedded runner and independent URL |
+| Hosting alternatives | Compare current Pages deployment, a controlled isolated runner origin and local fallback. Test iframe permissions, assets and Hub handoff before changing hosts |
+| Compatibility | Record browser version, operating system, device memory where available, extensions and third-party storage restrictions |
+| Package access | Test a locked public dependency, offline start, network denial and registry failure. Defer private tokens until a credential design exists |
+| Lifecycle | Verify one active runtime, sequential projects, interruption, cleanup and recovery after failure |
+| Performance | Measure cold and warm startup, install and build time, peak memory, artifact size and log volume with fixed fixtures |
+| Licensing and cost | Record the applicable terms, use case, redistribution limits, cost and review date before approval |
+| Decision | Document supported cases, disqualifying failures, chosen fallback, owner and rollback route |
+
+**Decision rule.** Proceed only when a supported hosting configuration can run a locked fixture, surface a failed test, recover after cancellation and preserve the existing Hub workflow under acceptable terms. Otherwise defer the browser npm engine. Keep the existing compiler available either way.
+
+## Local companion boundary
+
+Pair an approved Hub origin with a loopback-only service before sending source. Validate the origin and session on each request. Limit access to a disposable project directory and explicit operations. Never expose unrestricted shell, arbitrary host paths or inherited credentials. Require additional consent for LAN access. A temporary folder alone does not isolate hostile code. Restrict execution to trusted projects until a stronger isolation boundary is verified.
+
+## Validation fixtures
+
+| Fixture | Expected outcome |
+| --- | --- |
+| Plain HTML without package.json | Browser path, rendered output and no npm install |
+| Vue SFC with Pinia | Correct module resolution, scoped styles and no dependency download for bundled packages |
+| Missing import | File-specific diagnostic, no stale preview approval |
+| Unsupported native addon | Explicit local requirement or blocked status |
+| Blank page or startup exception | Failed probe and disabled admission |
+| Passing preview with failing npm test | Staged only. The catalog remains unchanged |
+| Replacement during a slow build | Old output cannot overwrite the new result |
+| Mixed frontend and API | Test API readiness separately. Publish the frontend only with a documented backend target |
+| Reopened browser copy | Fresh verification required before handoff |
+
+## Primary references
+
+- [WebContainer quickstart and cross-origin isolation](https://webcontainers.io/guides/quickstart)
+- [WebContainer troubleshooting and native addon limitations](https://webcontainers.io/guides/troubleshooting)
+- [GitHub Pages static hosting](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
