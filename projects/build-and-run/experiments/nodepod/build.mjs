@@ -9,7 +9,7 @@ try {
   await build({ build: { outDir, emptyOutDir: true } });
   execFileSync(
     process.execPath,
-    ["../fixtures/generate.mjs", "--output", temp],
+    ["../fixtures/generate.mjs", "--output", temp, "--nodepod-portable-tests"],
     { stdio: "inherit" },
   );
   const manifest = JSON.parse(

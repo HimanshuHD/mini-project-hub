@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { unzipSync, zipSync, strToU8 } from "fflate";
 import { resolve, extname } from "node:path";
 const prefix = "/mini-project-hub/experiments/nodepod/";
 const root = resolve("dist");
@@ -66,7 +67,7 @@ try {
               window.mockBoots=(window.mockBoots||0)+1;
               let installed=false,built=false;
               return {fs:{
-                async readFile(path){if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "document.querySelector('#app').setAttribute('data-testid','ready');document.querySelector('#app').textContent='Fixture ready'";},
+                async readFile(path,encoding){if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "document.querySelector('#app').setAttribute('data-testid','ready');document.querySelector('#app').textContent='Fixture ready'";},
                 async readdir(path){if(path.endsWith('/src'))return ['main.js'];if(path.endsWith('/dist'))return ['index.html'];return ['src','package.json','package-lock.json',...(installed?['node_modules']:[]),...(built?['dist']:[])];},
                 async stat(path){return {isDirectory:/\\/(src|dist|node_modules)$/.test(path),isFile:/\\.(json|js|html)$/.test(path)};}
               },async spawn(cmd,args){
@@ -104,6 +105,22 @@ try {
           /package-lock.json/,
         );
         assert.match(await page.locator("#files").innerText(), /src/);
+        assert.deepEqual(
+          await page.locator("#quick-commands button").allTextContents(),
+          [
+            "npm ci",
+            "npm run dev",
+            "npm run build",
+            "npm test",
+            "npm run test:node",
+          ],
+        );
+        await page.locator('[data-file="package.json"]').click();
+        await page
+          .locator("#file-content")
+          .getByText("check-increment.mjs", { exact: false })
+          .waitFor();
+        await page.locator("#close-file").click();
         const run = async (text) => {
           await page.locator("#command").fill(text);
           await page.locator("#send-command").click();
@@ -123,6 +140,13 @@ try {
         await run("npm run build");
         await page.getByText("Command completed", { exact: true }).waitFor();
         assert.match(await page.locator("#files").innerText(), /dist/);
+        await page
+          .locator("#files summary")
+          .filter({ hasText: /^dist$/ })
+          .click();
+        await page.locator('[data-file="dist/index.html"]').click();
+        await page.getByText("runtime file content", { exact: true }).waitFor();
+        await page.locator("#close-file").click();
         assert.equal(await page.evaluate(() => window.mockBoots), 1);
         await page.locator("#preview-build").click();
         await page.getByText("Manual preview ready", { exact: true }).waitFor();
@@ -141,6 +165,12 @@ try {
           .waitFor();
         assert.match(await page.locator("#files").innerText(), /index.html/);
         assert.equal(await page.locator("#send-command").isDisabled(), true);
+        assert.equal(await page.locator("#quick-commands button").count(), 0);
+        await page.locator('[data-file="index.html"]').click();
+        assert.match(
+          await page.locator("#file-content").innerText(),
+          /Vanilla HTML/,
+        );
         assert.ok(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -206,7 +236,55 @@ try {
       "capabilities",
       await page.locator("#capabilities").innerText(),
     );
-    if (process.argv.includes("--manual-real")) {
+    if (process.argv.includes("--test-real")) {
+      await page.locator("#send-command").click({ trial: true });
+      async function command(text) {
+        await page.locator("#command").fill(text);
+        await page.locator("#send-command").click();
+        await page.waitForFunction(
+          () =>
+            ["Command completed", "Command failed"].includes(
+              document.getElementById("status").textContent,
+            ),
+          {},
+          { timeout: 45000 },
+        );
+        const state = await page.locator("#status").innerText();
+        const output = await page.locator("#log").innerText();
+        console.log("Real", text, state, output);
+        await page.locator("#send-command").click({ trial: true });
+        return { state, output };
+      }
+      const good = await command("npm test");
+      assert.equal(good.state, "Command completed");
+      assert.match(good.output, /PASS increment/);
+      const native = await command("npm run test:node");
+      console.log("Native runner", native.state);
+      await page.locator("#reset").click();
+      await page.getByText("Workspace reset", { exact: true }).waitFor();
+      // Modify the reviewed fixture bytes only within this local test browser.
+      const archived = unzipSync(
+        new Uint8Array(
+          await readFile(resolve(root, "fixtures", "Vue 3 + Vite.zip")),
+        ),
+      );
+      archived["src/logic.mjs"] = strToU8(
+        "export const next = count => count;\n",
+      );
+      const bad = Buffer.from(zipSync(archived));
+      await page.route("**/fixtures/Vue%203%20%2B%20Vite.zip", (r) =>
+        r.fulfill({ contentType: "application/zip", body: bad }),
+      );
+      await page.locator("#fixture").selectOption("vue-pinia");
+      await page.getByText("Ready", { exact: true }).waitFor();
+      await page.locator("#fixture").selectOption("vue-vite");
+      await page.getByText("Ready", { exact: true }).waitFor();
+      const failed = await command("npm test");
+      assert.equal(failed.state, "Command failed");
+      assert.match(failed.output, /expected 5, received 4/);
+      await page.locator("#reset").click();
+      await page.getByText("Workspace reset", { exact: true }).waitFor();
+    } else if (process.argv.includes("--manual-real")) {
       await page.locator("#send-command").click({ trial: true });
       for (const command of ["node --version", "npm run dev"]) {
         await page.locator("#command").fill(command);

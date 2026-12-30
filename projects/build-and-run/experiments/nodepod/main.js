@@ -10,6 +10,8 @@ import {
   parseCommand,
   sourceTree,
   liveTree,
+  readWorkspaceFile,
+  npmSuggestions,
 } from "./workspace.js";
 import { createConsoleModel } from "./console-model.js";
 import { errorDetails, formatDiagnostic } from "./diagnostics.js";
@@ -30,6 +32,7 @@ let manual,
   historyIndex = 0,
   loadId = 0;
 const model = createConsoleModel();
+let fileViewToken = 0;
 let pendingRender = 0;
 function render() {
   pendingRender = 0;
@@ -143,13 +146,85 @@ function resetLogs() {
   renderDebug();
   scheduleRender();
 }
+function closeFile() {
+  fileViewToken++;
+  el("file-panel").hidden = true;
+  el("preview-panel").hidden = false;
+  el("file-content").textContent = "";
+  el("file-path").textContent = "";
+  for (const btn of document.querySelectorAll("[data-file]"))
+    btn.removeAttribute("aria-current");
+}
+async function viewFile(path, live, button) {
+  const token = ++fileViewToken;
+  const fs = live ? manual?.fs : null;
+  el("file-panel").hidden = false;
+  el("preview-panel").hidden = true;
+  el("file-path").textContent = path;
+  el("file-info").textContent = live
+    ? "Runtime workspace — read only"
+    : "Source ZIP — read only";
+  el("file-content").textContent = "Loading file…";
+  for (const btn of document.querySelectorAll("[data-file]"))
+    btn.removeAttribute("aria-current");
+  button.setAttribute("aria-current", "true");
+  if (matchMedia("(max-width: 700px)").matches)
+    el("file-panel").scrollIntoView({ block: "start", behavior: "smooth" });
+  try {
+    if (live && !fs) throw Error("Runtime workspace no longer available");
+    const { text, bytes } = await readWorkspaceFile(path, files, fs);
+    if (token !== fileViewToken) return;
+    el("file-info").textContent =
+      (live ? "Runtime workspace" : "Source ZIP") +
+      " · " +
+      bytes.toLocaleString() +
+      " bytes · read only";
+    el("file-content").textContent = text || "(Empty file)";
+  } catch (error) {
+    if (token === fileViewToken)
+      el("file-content").textContent = error.message || String(error);
+  }
+}
+el("close-file").onclick = closeFile;
+function renderSuggestions() {
+  const host = el("quick-commands");
+  host.replaceChildren();
+  let suggestions = [];
+  try {
+    suggestions = npmSuggestions(files);
+  } catch (error) {
+    log("Package metadata: " + error.message);
+  }
+  for (const { command, description } of suggestions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.command = command;
+    button.textContent = command;
+    button.title = description;
+    button.onclick = () => {
+      el("command").value = command;
+      void executeManual(command);
+    };
+    host.append(button);
+  }
+  host.hidden = !suggestions.length;
+  el("test-mode-note").hidden = !suggestions.some(
+    (s) => s.command === "npm run test:node",
+  );
+}
 function showTree(tree, live = false) {
+  closeFile();
   const host = el("files");
   host.replaceChildren();
   function renderNode(node, root = false) {
     if (!node.directory) {
-      const leaf = document.createElement("span");
+      const leaf = document.createElement("button");
+      leaf.type = "button";
+      leaf.className = "file-button";
+      leaf.dataset.file = node.path;
+      leaf.title = node.path;
       leaf.textContent = node.name;
+      leaf.onclick = () => void viewFile(node.path, live, leaf);
       return leaf;
     }
     const folder = document.createElement("details");
@@ -193,6 +268,7 @@ function controls() {
     button.disabled = locked || !npm;
 }
 async function stop() {
+  closeFile();
   const old = run;
   run = null;
   const previous = manual;
@@ -206,6 +282,8 @@ async function loadFixture() {
   const id = ++loadId;
   busy = true;
   files = null;
+  renderSuggestions();
+  closeFile();
   selected = fixtures.find((f) => f.id === el("fixture").value);
   controls();
   status("Loading source");
@@ -224,6 +302,7 @@ async function loadFixture() {
     historyIndex = 0;
     resetLogs();
     showTree(sourceTree(files));
+    renderSuggestions();
     status(
       files["package.json"]
         ? "Ready"
@@ -317,11 +396,6 @@ el("command-form").onsubmit = (e) => {
   e.preventDefault();
   void executeManual(el("command").value);
 };
-for (const b of document.querySelectorAll("[data-command]"))
-  b.onclick = () => {
-    el("command").value = b.dataset.command;
-    void executeManual(b.dataset.command);
-  };
 el("command").onkeydown = (e) => {
   if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     e.preventDefault();
@@ -335,6 +409,7 @@ el("command").onkeydown = (e) => {
 el("preview-build").onclick = async () => {
   if (!manual?.fs || !manualBuild || busy || manualBusy) return;
   busy = true;
+  closeFile();
   controls();
   try {
     const html = await artifactHTML(manual.fs);
