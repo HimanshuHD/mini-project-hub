@@ -1,4 +1,8 @@
-import { reconcileReact, readRuntimeLock } from "./dependencies.js";
+import {
+  reconcileReact,
+  readRuntimeLock,
+  reconcileVite6,
+} from "./dependencies.js";
 import { errorDetails, tail } from "./diagnostics.js";
 import { engineReporter } from "../../src/services/runtimeContract.js";
 
@@ -234,6 +238,23 @@ export function createNodepodEngine({
           ctx.signal,
           timeout,
           "Dependency audit",
+        ),
+      );
+      await stage("Vite compatibility audit", () =>
+        deadline(
+          reconcileVite6(pod.fs, ctx.input.files, {
+            signal: ctx.signal,
+            report: (message) => {
+              report.progress("Warning", message);
+              emitDiagnostic({
+                stage: "Vite compatibility audit",
+                stdout: message,
+              });
+            },
+          }),
+          ctx.signal,
+          timeout,
+          "Vite compatibility audit",
         ),
       );
       await command("npm", ["run", "build"]);

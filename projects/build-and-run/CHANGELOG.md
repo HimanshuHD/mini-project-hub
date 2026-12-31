@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Resolve Vite 6.4.6 + Vue plugin 5.2.4 CommonJS parseAst compatibility in Nodepod’s disposable installed package manifest for ESM projects; retain the original source, dependency versions and real build/startup checks (#57).
+
 - Accept trusted npm ZIPs without a package-lock.json, selecting npm install with a reproducibility warning; retain npm ci for valid locks and preserve original source bytes (#57).
 - Compact the Nodepod lab into a fixed viewport workspace with independently scrolling panels, grouped controls, mobile panel switching and actionable warning/error notices (#57).
 

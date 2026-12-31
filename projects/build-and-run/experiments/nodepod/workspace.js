@@ -1,4 +1,8 @@
-import { reconcileReact, readRuntimeLock } from "./dependencies.js";
+import {
+  reconcileReact,
+  readRuntimeLock,
+  reconcileVite6,
+} from "./dependencies.js";
 import {
   fixtureFiles,
   reducedOptions,
@@ -314,6 +318,23 @@ export function createManualWorkspace({
           signal,
           timeout,
           "Dependency audit",
+        );
+      if (
+        command.cmd === "npm" &&
+        command.args[0] === "run" &&
+        command.args[1] === "build"
+      )
+        await withDeadline(
+          reconcileVite6(instance.fs, files, {
+            signal,
+            report: (message) => {
+              notify("Warning", message);
+              diagnose({ stage: "Vite compatibility audit", stdout: message });
+            },
+          }),
+          signal,
+          timeout,
+          "Vite compatibility audit",
         );
       const pending = Promise.resolve()
         .then(() =>

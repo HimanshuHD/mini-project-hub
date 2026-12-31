@@ -311,12 +311,20 @@ try {
         await page.locator("#debug-log").innerText(),
         /Exit code: 7/,
       );
-      assert.ok(await page.locator("#debug-log").evaluate((e) => {
-        const panel = document.querySelector("#logs-panel").getBoundingClientRect();
-        const rect = e.getBoundingClientRect();
-        return rect.height > 0 && rect.bottom <= panel.bottom + 1 &&
-          getComputedStyle(e).overflowY === "auto";
-      }), "Diagnostic output must scroll inside its panel");
+      assert.ok(
+        await page.locator("#debug-log").evaluate((e) => {
+          const panel = document
+            .querySelector("#logs-panel")
+            .getBoundingClientRect();
+          const rect = e.getBoundingClientRect();
+          return (
+            rect.height > 0 &&
+            rect.bottom <= panel.bottom + 1 &&
+            getComputedStyle(e).overflowY === "auto"
+          );
+        }),
+        "Diagnostic output must scroll inside its panel",
+      );
       assert.match(
         await page.locator("#debug-log").innerText(),
         /at fetchPackage/,
@@ -381,7 +389,29 @@ try {
       "capabilities",
       await page.locator("#capabilities").innerText(),
     );
-    if (checkEnv) {
+    if (process.argv.includes("--upload-real")) {
+      const zip = process.argv[process.argv.indexOf("--upload-real") + 1];
+      assert.ok(zip, "Provide a trusted source ZIP path");
+      await page.locator("#upload").setInputFiles(resolve(zip));
+      await page.locator("#trust").check();
+      await page.locator("#run").click();
+      await page.waitForFunction(
+        () =>
+          ["passed", "failed", "cancelled"].includes(
+            document.getElementById("status").textContent,
+          ),
+        {},
+        { timeout: 210000 },
+      );
+      const status = await page.locator("#status").innerText();
+      console.log(await page.locator("#debug-log").textContent());
+      assert.equal(
+        status,
+        "passed",
+        "Actual provider build and startup must pass",
+      );
+      console.log("Trusted upload build and startup verified");
+    } else if (checkEnv) {
       await page.locator("#tab-terminal").click();
       for (const [command, expected] of [
         ["npm run build", /BUILD ENV=production/],
