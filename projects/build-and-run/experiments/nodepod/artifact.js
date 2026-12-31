@@ -145,16 +145,20 @@ export function artifactDocumentURL(html) {
   return "data:text/html;charset=utf-8;base64," + btoa(chunks.join(""));
 }
 
-export function showArtifact(frame, html = null) {
+export function showArtifact(frame, html = null, hash = "") {
   const url = html === null ? "about:blank" : artifactDocumentURL(html);
   frame.setAttribute("sandbox", "allow-scripts");
   frame.removeAttribute("srcdoc");
-  frame.src = url;
+  frame.src =
+    url +
+    (html !== null && typeof hash === "string" && hash.startsWith("#")
+      ? hash.slice(0, 2048)
+      : "");
 }
 
 // Runs inside the opaque-origin probe frame, before the app module executes.
 // Keep this function self-contained: its source is serialized into the preview document.
-function frameStartup(token) {
+function frameStartup(token, requireMarker) {
   const diagnostics = [];
   let fatal = false,
     loadedAt = null,
@@ -239,7 +243,13 @@ function frameStartup(token) {
   );
   function inspect() {
     const marker = document.querySelector('[data-testid="ready"]');
-    const ready = marker?.textContent.trim() === "Fixture ready";
+    const ready = requireMarker
+      ? marker?.textContent.trim() === "Fixture ready"
+      : Boolean(
+          document.body &&
+          (document.body.innerText.trim() ||
+            document.body.querySelector("canvas,svg,img,video,input,button")),
+        );
     const settled = loadedAt !== null && performance.now() - loadedAt >= 600;
     const expired = performance.now() - started >= 8500;
     if (finished || !(expired || (settled && (ready || fatal)))) return;
@@ -257,7 +267,7 @@ function frameStartup(token) {
   const timer = setInterval(inspect, 100);
 }
 
-export function probeFixture(html, signal) {
+export function probeFixture(html, signal, { requireMarker = true } = {}) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement("iframe"),
       token = crypto.randomUUID();
@@ -348,7 +358,9 @@ export function probeFixture(html, signal) {
         new Error(
           data.fatal
             ? "Fixture runtime error"
-            : "Fixture readiness marker missing or incorrect",
+            : requireMarker
+              ? "Fixture readiness marker missing or incorrect"
+              : "Uploaded artifact did not render visible content",
           { cause: new Error(evidence.join("\n")) },
         ),
       );
@@ -371,7 +383,13 @@ export function probeFixture(html, signal) {
     const doc = new DOMParser().parseFromString(html, "text/html");
     const bridge = doc.createElement("script");
     bridge.textContent =
-      "(" + frameStartup.toString() + ")(" + JSON.stringify(token) + ");";
+      "(" +
+      frameStartup.toString() +
+      ")(" +
+      JSON.stringify(token) +
+      "," +
+      JSON.stringify(requireMarker) +
+      ");";
     // Run after the existing CSP meta, before any application script.
     const firstScript = doc.querySelector("script");
     if (firstScript) firstScript.before(bridge);
@@ -383,4 +401,46 @@ export function probeFixture(html, signal) {
       finish(error);
     }
   });
+}
+
+// A display-only virtual address, never a browser protocol or HTTP proxy.
+export function virtualAddress(id, hash = "") {
+  return (
+    "nodepod-app://" +
+    encodeURIComponent(id || "project") +
+    "/" +
+    (typeof hash === "string" && hash.startsWith("#")
+      ? hash.slice(0, 2048)
+      : "")
+  );
+}
+function previewRouteBridge(token) {
+  const send = () =>
+    parent.postMessage(
+      { type: "nodepod-preview-route", token, hash: location.hash },
+      "*",
+    );
+  addEventListener("hashchange", send);
+  addEventListener("popstate", send);
+  addEventListener("load", send, { once: true });
+  // pushState/replaceState do not fire hashchange. Observe the fragment
+  // without modifying application History methods.
+  let previous = location.hash;
+  const timer = setInterval(() => {
+    if (location.hash !== previous) {
+      previous = location.hash;
+      send();
+    }
+  }, 250);
+  addEventListener("pagehide", () => clearInterval(timer), { once: true });
+}
+export function withPreviewRoute(html, token) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const script = doc.createElement("script");
+  script.textContent =
+    "(" + previewRouteBridge.toString() + ")(" + JSON.stringify(token) + ");";
+  const first = doc.querySelector("script");
+  if (first) first.before(script);
+  else doc.head.append(script);
+  return "<!doctype html>" + doc.documentElement.outerHTML;
 }

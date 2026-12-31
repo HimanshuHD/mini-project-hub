@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Diagnose and recover mismatched React/React DOM packages using verified lockfile archives before Nodepod builds (#57).
+- Add trusted locked project ZIP import, independent file viewer, Preview/Terminal/Logs tabs, and a virtual nodepod-app address with reload in the experimental workspace (#57).
+
 - Support native hash routing in isolated Nodepod artifact previews using self-contained opaque data documents; diagnose document replacement during startup (#57).
 
 - Set production mode for Nodepod build commands only and support bounded document-local temporary preview storage for trusted fixtures, without granting host-origin storage access (#57).

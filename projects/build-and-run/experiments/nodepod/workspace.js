@@ -1,3 +1,4 @@
+import { reconcileReact } from "./dependencies.js";
 import { fixtureFiles, reducedOptions, buildEnvironment } from "./adapter.js";
 import { errorDetails, tail } from "./diagnostics.js";
 
@@ -143,8 +144,8 @@ export function npmSuggestions(files) {
   return result;
 }
 
-// The public, same-origin lab deliberately accepts only reviewed fixture
-// commands. No shell parsing, arbitrary npm arguments, remote code or paths.
+// The public, same-origin lab deliberately accepts only explicitly trusted project
+// commands. No shell parsing or arbitrary npm arguments. Declared scripts are trusted code.
 export function parseCommand(text, files) {
   const normalized = text.trim().replace(/\s+/g, " ");
   const scripts = packageScripts(files);
@@ -184,7 +185,7 @@ export function parseCommand(text, files) {
     };
   }
   throw Error(
-    "Command not allowed in this fixture-only lab. Use declared npm scripts, npm ci, pwd, ls, node --version or npm --version.",
+    "Command not allowed in this experimental lab. Use declared npm scripts, npm ci, pwd, ls, node --version or npm --version.",
   );
 }
 
@@ -268,6 +269,23 @@ export function createManualWorkspace({
     if (env) notify("Build mode", "NODE_ENV=production");
     try {
       const instance = await ensure(signal);
+      if (
+        command.cmd === "npm" &&
+        command.args[0] === "run" &&
+        command.args[1] === "build"
+      )
+        await withDeadline(
+          reconcileReact(instance.fs, files, {
+            signal,
+            report: (message) => {
+              notify("Dependencies", message);
+              diagnose({ stage: "React dependency audit", stdout: message });
+            },
+          }),
+          signal,
+          timeout,
+          "Dependency audit",
+        );
       const pending = Promise.resolve()
         .then(() =>
           instance.spawn(command.cmd, command.args, {
