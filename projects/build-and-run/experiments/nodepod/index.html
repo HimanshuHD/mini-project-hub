@@ -252,6 +252,79 @@
       #status {
         font-weight: 600;
       }
+      main {
+        grid-template-columns: minmax(155px, 0.65fr) minmax(0, 1.1fr) minmax(
+            0,
+            1.5fr
+          );
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 8px;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      .tabs button {
+        flex: 1;
+        border-color: transparent;
+        font-size: 13px;
+      }
+      .tabs button[aria-selected="true"] {
+        background: #e0e7ff;
+        color: #3730a3;
+        font-weight: 600;
+      }
+      .browser-bar {
+        display: flex;
+        gap: 8px;
+        padding: 10px;
+        background: #e2e8f0;
+        align-items: center;
+      }
+      #preview-address {
+        min-width: 0;
+        width: 100%;
+        font:
+          13px ui-monospace,
+          monospace;
+        border: 1px solid #94a3b8;
+        border-radius: 6px;
+        padding: 9px;
+        background: white;
+      }
+      #preview-note {
+        margin-top: 10px;
+      }
+      .empty {
+        color: #64748b;
+        padding: 24px 16px;
+        text-align: center;
+      }
+      #file-content {
+        background: #f8fafc;
+        color: #17243a;
+      }
+      .upload-label {
+        margin-left: 10px;
+        font-weight: 600;
+      }
+      #upload {
+        max-width: 220px;
+        font-size: 13px;
+      }
+      #trust-label {
+        display: block;
+        padding: 8px 0;
+        font-size: 13px;
+      }
+      #debug-log {
+        max-height: 55vh;
+      }
+      @media (max-width: 1000px) and (min-width: 701px) {
+        main {
+          grid-template-columns: minmax(150px, 0.65fr) minmax(0, 1.5fr);
+        }
+      }
       @media (max-width: 700px) {
         main {
           grid-template-columns: 1fr;
@@ -263,12 +336,24 @@
     <header>
       <h1>Nodepod feasibility lab</h1>
       <p>
-        Experimental reduced mode · trusted fixtures only · no Hub admission or
-        navigable live development preview.
+        Experimental reduced mode · trusted local code only · no Hub admission
+        or navigable live development preview.
       </p>
       <p id="capabilities"></p>
       <label for="fixture">Fixture</label>
       <select id="fixture" disabled></select>
+      <label class="upload-label" for="upload">Upload ZIP</label>
+      <input
+        id="upload"
+        type="file"
+        accept=".zip,application/zip"
+        aria-label="Upload trusted project ZIP"
+        disabled
+      />
+      <label id="trust-label" hidden
+        ><input type="checkbox" id="trust" /> I trust this project's code and
+        dependencies; allow execution</label
+      >
       <button id="run" disabled>Build &amp; test automatically</button>
       <button id="stop" disabled>Stop command</button>
       <button id="reset" disabled>Reset workspace</button>
@@ -281,61 +366,127 @@
         <p id="tree-status">Select a fixture</p>
         <div id="files" aria-label="Project file tree"></div>
       </section>
-      <section>
-        <h2>Console</h2>
-        <pre id="log" aria-label="Command output"></pre>
-        <div id="activity" hidden>
-          <div id="activity-label"></div>
-          <div class="progress-row">
-            <progress
-              id="progress"
-              max="100"
-              aria-label="Current command progress"
-            ></progress>
-            <span id="progress-value"></span>
-          </div>
+      <section id="viewer">
+        <h2>File viewer</h2>
+        <div id="file-empty" class="empty">
+          Select a file from the project tree to view its contents.
         </div>
-        <form id="command-form">
-          <label for="command" aria-label="Command prompt">$</label>
-          <input
-            id="command"
-            name="command"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="npm ci"
-            disabled
-          />
-          <button id="send-command" type="submit" disabled>Run</button>
-        </form>
-        <p id="command-hint">
-          Enter a reviewed fixture command. Use ↑/↓ for history. Install once,
-          then run build, test or dev in the same temporary workspace.
-        </p>
-        <div
-          id="quick-commands"
-          aria-label="Package npm command suggestions"
-          hidden
-        ></div>
-        <p id="test-mode-note" class="test-mode-note" hidden>
-          npm test runs the portable fixture assertion. npm run test:node probes
-          the native Node test runner, which is currently unsupported in Nodepod
-          reduced mode.
-        </p>
-        <details id="diagnostics" hidden>
-          <summary>Debug details · <span id="debug-count"></span></summary>
-          <p>
-            Provider output and available exception stacks. Each output stream
-            retains its last 64 Ki characters; worker stacks may not be exposed.
-          </p>
-          <button id="copy-debug" type="button">Copy diagnostic report</button>
-          <button id="copy-raw" type="button">Copy raw output</button>
-          <span id="copy-status" role="status"></span>
-          <pre id="debug-log" aria-label="Diagnostic report"></pre>
-        </details>
+        <div id="file-panel" hidden>
+          <p id="file-path"></p>
+          <p id="file-info"></p>
+          <button id="close-file" type="button">Close file</button>
+          <pre id="file-content" aria-label="Read-only file contents"></pre>
+        </div>
       </section>
-      <section>
-        <div id="preview-panel">
-          <h2>Built artifact preview</h2>
+      <section class="workspace">
+        <div class="tabs" role="tablist" aria-label="Workspace">
+          <button
+            id="tab-preview"
+            role="tab"
+            aria-controls="preview-panel"
+            aria-selected="true"
+          >
+            Preview
+          </button>
+          <button
+            id="tab-terminal"
+            role="tab"
+            aria-controls="terminal-panel"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Terminal
+          </button>
+          <button
+            id="tab-logs"
+            role="tab"
+            aria-controls="logs-panel"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Logs
+          </button>
+        </div>
+        <div
+          id="terminal-panel"
+          role="tabpanel"
+          aria-labelledby="tab-terminal"
+          hidden
+        >
+          <pre id="log" aria-label="Command output"></pre>
+          <div id="activity" hidden>
+            <div id="activity-label"></div>
+            <div class="progress-row">
+              <progress
+                id="progress"
+                max="100"
+                aria-label="Current command progress"
+              ></progress>
+              <span id="progress-value"></span>
+            </div>
+          </div>
+          <form id="command-form">
+            <label for="command" aria-label="Command prompt">$</label>
+            <input
+              id="command"
+              name="command"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="npm ci"
+              disabled
+            />
+            <button id="send-command" type="submit" disabled>Run</button>
+          </form>
+          <p id="command-hint">
+            Enter a declared project command. Use ↑/↓ for history. Install once,
+            then run build, test or dev in the same temporary workspace.
+          </p>
+          <div
+            id="quick-commands"
+            aria-label="Package npm command suggestions"
+            hidden
+          ></div>
+          <p id="test-mode-note" class="test-mode-note" hidden>
+            npm test runs the portable fixture assertion. npm run test:node
+            probes the native Node test runner, which is currently unsupported
+            in Nodepod reduced mode.
+          </p>
+        </div>
+        <div id="logs-panel" role="tabpanel" aria-labelledby="tab-logs" hidden>
+          <p id="no-logs" class="empty">No diagnostic records yet.</p>
+          <details id="diagnostics" hidden>
+            <summary>Debug details · <span id="debug-count"></span></summary>
+            <p>
+              Provider output and available exception stacks. Each output stream
+              retains its last 64 Ki characters; worker stacks may not be
+              exposed.
+            </p>
+            <button id="copy-debug" type="button">
+              Copy diagnostic report
+            </button>
+            <button id="copy-raw" type="button">Copy raw output</button>
+            <span id="copy-status" role="status"></span>
+            <pre id="debug-log" aria-label="Diagnostic report"></pre>
+          </details>
+        </div>
+        <div id="preview-panel" role="tabpanel" aria-labelledby="tab-preview">
+          <div class="browser-bar">
+            <button
+              id="reload-preview"
+              type="button"
+              aria-label="Reload preview"
+              title="Reload preview"
+              disabled
+            >
+              ↻
+            </button>
+            <input
+              id="preview-address"
+              aria-label="Virtual preview address"
+              readonly
+              value="nodepod-app://project/"
+            />
+          </div>
           <p id="preview-note">
             Use automatic build &amp; test, or run npm ci and npm run build
             manually, then preview the built output. Dev server navigation and
@@ -345,16 +496,9 @@
           <button id="preview-build" disabled>Preview manual build</button>
           <iframe
             id="preview"
-            title="Fixture preview"
+            title="Project preview"
             sandbox="allow-scripts"
           ></iframe>
-        </div>
-        <div id="file-panel" hidden>
-          <h2>File contents</h2>
-          <p id="file-path"></p>
-          <p id="file-info"></p>
-          <button id="close-file" type="button">Back to preview</button>
-          <pre id="file-content" aria-label="Read-only file contents"></pre>
         </div>
       </section>
     </main>

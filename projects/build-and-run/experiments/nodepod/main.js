@@ -1,10 +1,17 @@
+import { readProjectZip, uploadLimit } from "./upload.js";
 import { unzipSync } from "fflate";
 import {
   createExecutionRun,
   createRunInput,
 } from "../../src/services/runtimeContract.js";
 import { createNodepodEngine } from "./adapter.js";
-import { artifactHTML, probeFixture, showArtifact } from "./artifact.js";
+import {
+  artifactHTML,
+  probeFixture,
+  showArtifact,
+  virtualAddress,
+  withPreviewRoute,
+} from "./artifact.js";
 import {
   createManualWorkspace,
   parseCommand,
@@ -32,6 +39,67 @@ let manual,
   historyIndex = 0,
   loadId = 0;
 const model = createConsoleModel();
+let previewHTML = null,
+  previewToken = null,
+  previewHash = "";
+const tabs = ["preview", "terminal", "logs"];
+function selectTab(name, focus = false) {
+  for (const tab of tabs) {
+    el("tab-" + tab).setAttribute("aria-selected", String(tab === name));
+    el("tab-" + tab).tabIndex = tab === name ? 0 : -1;
+    el(tab + "-panel").hidden = tab !== name;
+  }
+  if (focus) el("tab-" + name).focus();
+  if (name === "logs" && environment) el("diagnostics").open = true;
+}
+for (const tab of tabs) {
+  el("tab-" + tab).onclick = () => selectTab(tab);
+  el("tab-" + tab).onkeydown = (e) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const next =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? 2
+          : (tabs.indexOf(tab) + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+    selectTab(tabs[next], true);
+  };
+}
+function displayPreview(html = null, hash = "") {
+  previewHTML = html;
+  previewToken = html === null ? null : crypto.randomUUID();
+  previewHash = hash;
+  el("preview-address").value = virtualAddress(selected?.id, hash);
+  showArtifact(
+    el("preview"),
+    html === null ? null : withPreviewRoute(html, previewToken),
+    hash,
+  );
+  el("reload-preview").disabled = html === null;
+}
+el("reload-preview").onclick = () => {
+  if (previewHTML !== null) displayPreview(previewHTML, previewHash);
+};
+window.addEventListener("message", (e) => {
+  if (
+    e.source === el("preview").contentWindow &&
+    e.origin === "null" &&
+    previewToken &&
+    e.data?.token === previewToken &&
+    e.data.type === "nodepod-preview-route"
+  ) {
+    previewHash =
+      typeof e.data.hash === "string" && e.data.hash.startsWith("#")
+        ? e.data.hash.slice(0, 2048)
+        : "";
+    el("preview-address").value = virtualAddress(selected?.id, previewHash);
+  }
+});
+const isUpload = () => selected?.uploaded === true;
+const startupProbe = (html, signal) =>
+  probeFixture(html, signal, { requireMarker: !isUpload() });
+
 let fileViewToken = 0;
 let pendingRender = 0;
 function render() {
@@ -74,6 +142,7 @@ const debugText = (raw = false) =>
 function renderDebug() {
   el("debug-log").textContent = debugText();
   el("diagnostics").hidden = !environment;
+  el("no-logs").hidden = Boolean(environment);
   el("debug-count").textContent = records.length + " stage/command records";
 }
 function diagnostic(record) {
@@ -149,7 +218,7 @@ function resetLogs() {
 function closeFile() {
   fileViewToken++;
   el("file-panel").hidden = true;
-  el("preview-panel").hidden = false;
+  el("file-empty").hidden = false;
   el("file-content").textContent = "";
   el("file-path").textContent = "";
   for (const btn of document.querySelectorAll("[data-file]"))
@@ -159,7 +228,7 @@ async function viewFile(path, live, button) {
   const token = ++fileViewToken;
   const fs = live ? manual?.fs : null;
   el("file-panel").hidden = false;
-  el("preview-panel").hidden = true;
+  el("file-empty").hidden = true;
   el("file-path").textContent = path;
   el("file-info").textContent = live
     ? "Runtime workspace — read only"
@@ -256,14 +325,20 @@ function showTree(tree, live = false) {
 }
 function controls() {
   const locked = busy || manualBusy;
-  const npm = Boolean(files?.["package.json"] && files?.["package-lock.json"]);
+  const npm = Boolean(
+    files?.["package.json"] &&
+    files?.["package-lock.json"] &&
+    (!isUpload() || el("trust").checked),
+  );
+  el("upload").disabled = locked;
+  el("trust").disabled = locked;
   el("run").disabled = locked || !npm;
   el("fixture").disabled = locked || !fixtures.length;
   el("stop").disabled = manualBusy ? !manual : !run;
   el("reset").disabled = locked || (!manual && !run);
   el("send-command").disabled = locked || !npm;
   el("command").disabled = locked || !npm;
-  el("preview-build").disabled = locked || !manual?.fs || !manualBuild;
+  el("preview-build").disabled = locked || !manual?.fs || !manualBuild || !npm;
   for (const button of document.querySelectorAll("[data-command]"))
     button.disabled = locked || !npm;
 }
@@ -274,7 +349,7 @@ async function stop() {
   const previous = manual;
   manual = null;
   manualBuild = false;
-  showArtifact(el("preview"));
+  displayPreview();
   await old?.dispose();
   await previous?.dispose();
 }
@@ -285,6 +360,10 @@ async function loadFixture() {
   renderSuggestions();
   closeFile();
   selected = fixtures.find((f) => f.id === el("fixture").value);
+  el("fixture").querySelector("option[data-upload]")?.remove();
+  el("trust-label").hidden = true;
+  el("trust").checked = false;
+  el("upload").value = "";
   controls();
   status("Loading source");
   el("files").replaceChildren();
@@ -328,7 +407,9 @@ function manualEvent(channel, message) {
   }
 }
 async function executeManual(text) {
-  if (busy || manualBusy || !files) return;
+  if (busy || manualBusy || !files || (isUpload() && !el("trust").checked))
+    return;
+  selectTab("terminal");
   let command;
   try {
     command = parseCommand(text, files);
@@ -363,7 +444,7 @@ async function executeManual(text) {
       command.dev
     )
       manualBuild = false;
-    showArtifact(el("preview"));
+    displayPreview();
     if (command.dev)
       el("preview-note").textContent =
         "Dev command runs in Nodepod, but reduced mode cannot navigate its HTTP server. Stop the command, then build and preview the static artifact.";
@@ -389,7 +470,7 @@ async function executeManual(text) {
     }
     manualBusy = false;
     controls();
-    el("command").focus();
+    if (!el("terminal-panel").hidden) el("command").focus();
   }
 }
 el("command-form").onsubmit = (e) => {
@@ -407,14 +488,22 @@ el("command").onkeydown = (e) => {
   }
 };
 el("preview-build").onclick = async () => {
-  if (!manual?.fs || !manualBuild || busy || manualBusy) return;
+  if (
+    !manual?.fs ||
+    !manualBuild ||
+    busy ||
+    manualBusy ||
+    (isUpload() && !el("trust").checked)
+  )
+    return;
   busy = true;
   closeFile();
   controls();
   try {
     const html = await artifactHTML(manual.fs);
-    await probeFixture(html, new AbortController().signal);
-    showArtifact(el("preview"), html);
+    await startupProbe(html, new AbortController().signal);
+    displayPreview(html);
+    selectTab("preview");
     el("preview-note").textContent =
       "Built artifact rendered. Preview localStorage is temporary and resets on reload; manual preview is not a full test/admission result.";
     status("Manual preview ready");
@@ -423,13 +512,16 @@ el("preview-build").onclick = async () => {
     log(String(error));
     diagnostic({ stage: "Manual preview", error: errorDetails(error) });
     el("diagnostics").open = true;
+    selectTab("logs");
   } finally {
     busy = false;
     controls();
   }
 };
 async function execute() {
-  if (busy || manualBusy || !files) return;
+  if (busy || manualBusy || !files || (isUpload() && !el("trust").checked))
+    return;
+  selectTab("terminal");
   busy = true;
   controls();
   el("stop").disabled = true;
@@ -445,7 +537,7 @@ async function execute() {
       boot,
       onDiagnostic: diagnostic,
       artifact: artifactHTML,
-      probe: probeFixture,
+      probe: startupProbe,
     });
     run = createExecutionRun(input, engine, (event) => {
       if (event.kind === "progress") {
@@ -486,13 +578,19 @@ async function execute() {
     el("stop").disabled = false;
     const thisRun = run;
     const result = await thisRun.start();
-    if (run === thisRun && result.preview?.kind === "html")
-      showArtifact(el("preview"), result.preview.html);
+    if (run === thisRun && result.preview?.kind === "html") {
+      displayPreview(result.preview.html);
+      selectTab("preview");
+      if (isUpload())
+        el("preview-note").textContent =
+          "Uploaded artifact rendered; startup smoke check only, not fixture readiness or Hub admission. Storage resets on reload.";
+    } else if (result.state === "failed") selectTab("logs");
   } catch (err) {
     status("failed");
     log(String(err));
     diagnostic({ stage: "Lab setup", error: errorDetails(err) });
     el("diagnostics").open = true;
+    selectTab("logs");
   } finally {
     busy = false;
     controls();
@@ -531,6 +629,54 @@ el("reset").onclick = async () => {
   }
 };
 el("fixture").onchange = loadFixture;
+el("trust").onchange = controls;
+el("upload").onchange = async () => {
+  const file = el("upload").files?.[0];
+  if (!file || busy || manualBusy) return;
+  busy = true;
+  controls();
+  try {
+    if (file.size > uploadLimit) throw Error("ZIP exceeds 20 MiB");
+    const project = readProjectZip(new Uint8Array(await file.arrayBuffer()));
+    const tree = sourceTree(project.files);
+    await stop();
+    selected = {
+      id:
+        project.title
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, "-")
+          .replace(/^-|-$/g, "") || "upload",
+      title: project.title,
+      uploaded: true,
+    };
+    files = project.files;
+    const oldUpload = el("fixture").querySelector("option[data-upload]");
+    oldUpload?.remove();
+    const option = new Option("ZIP: " + selected.title, "__uploaded");
+    option.dataset.upload = "true";
+    el("fixture").append(option);
+    el("fixture").value = "__uploaded";
+    el("trust").checked = false;
+    el("trust-label").hidden = false;
+    history = [];
+    historyIndex = 0;
+    displayPreview();
+    selectTab("preview");
+    resetLogs();
+    showTree(tree);
+    renderSuggestions();
+    status("ZIP loaded — confirm trusted code to run");
+    el("preview-note").textContent =
+      "Trusted upload only. Nodepod executes build scripts in its worker; this is not an untrusted-code security boundary. Expect single-entry Vite dist output.";
+  } catch (error) {
+    status("ZIP rejected: " + error.message);
+    log(String(error));
+  } finally {
+    el("upload").value = "";
+    busy = false;
+    controls();
+  }
+};
 window.addEventListener("pagehide", () => {
   void stop();
 });

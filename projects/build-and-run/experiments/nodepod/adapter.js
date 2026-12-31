@@ -1,3 +1,4 @@
+import { reconcileReact } from "./dependencies.js";
 import { errorDetails, tail } from "./diagnostics.js";
 import { engineReporter } from "../../src/services/runtimeContract.js";
 
@@ -198,6 +199,23 @@ export function createNodepodEngine({
         "--no-audit",
         "--no-fund",
       ]);
+      await stage("React dependency audit", () =>
+        deadline(
+          reconcileReact(pod.fs, ctx.input.files, {
+            signal: ctx.signal,
+            report: (message) => {
+              report.progress("Dependencies", message);
+              emitDiagnostic({
+                stage: "React dependency audit",
+                stdout: message,
+              });
+            },
+          }),
+          ctx.signal,
+          timeout,
+          "Dependency audit",
+        ),
+      );
       await command("npm", ["run", "build"]);
       report.check("build", "passed");
       if (ctx.input.requiredChecks.includes("npm-test")) {

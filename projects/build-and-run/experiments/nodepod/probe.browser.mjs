@@ -63,11 +63,12 @@ try {
           contentType: "text/javascript",
           body: workspaceMock
             ? `export function createBrowserHost(){return {}};export function setRuntimeHost(){};export class Nodepod {
-            static async boot(){
+            static async boot(options){
+              const isUpload=new TextDecoder().decode(options.files["/home/project/package.json"]).includes("my-app");
               window.mockBoots=(window.mockBoots||0)+1;
               let installed=false,built=false;
               return {fs:{
-                async readFile(path,encoding){if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "if(origin!=='null'||localStorage.getItem('preview-check')!==null)throw Error('preview storage not isolated');localStorage.setItem('preview-check','ok');document.querySelector('#app').setAttribute('data-testid','ready');document.querySelector('#app').textContent='Fixture ready'";},
+                async readFile(path,encoding){if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "if(origin!=='null'||localStorage.getItem('preview-check')!==null)throw Error('preview storage not isolated');localStorage.setItem('preview-check','ok');document.querySelector('#app').innerHTML='<button id=route>Go</button><p></p>';document.querySelector('#route').onclick=()=>history.pushState({},'', '#/about');"+(isUpload?"document.querySelector('p').textContent='Uploaded app'":"document.querySelector('p').setAttribute('data-testid','ready');document.querySelector('p').textContent='Fixture ready'");},
                 async readdir(path){if(path.endsWith('/src'))return ['main.js'];if(path.endsWith('/dist'))return ['index.html'];return ['src','package.json','package-lock.json',...(installed?['node_modules']:[]),...(built?['dist']:[])];},
                 async stat(path){return {isDirectory:/\\/(src|dist|node_modules)$/.test(path),isFile:/\\.(json|js|html)$/.test(path)};}
               },async spawn(cmd,args){
@@ -98,6 +99,7 @@ try {
       );
       await page.goto("http://127.0.0.1:" + server.address().port + prefix);
       if (workspaceMock) {
+        await page.locator("#tab-terminal").click();
         await page.locator("#command").waitFor();
         await page.locator("#send-command").click({ trial: true });
         assert.match(
@@ -148,16 +150,81 @@ try {
         await page.getByText("runtime file content", { exact: true }).waitFor();
         await page.locator("#close-file").click();
         assert.equal(await page.evaluate(() => window.mockBoots), 1);
+        await page.locator("#tab-preview").click();
         await page.locator("#preview-build").click();
         await page.getByText("Manual preview ready", { exact: true }).waitFor();
         await page
           .frameLocator("#preview")
           .locator('[data-testid="ready"]')
           .waitFor();
+        await page.locator("#tab-terminal").click();
         await page.locator("#command").press("ArrowUp");
         assert.equal(
           await page.locator("#command").inputValue(),
           "npm run build",
+        );
+        await page.locator("#tab-preview").click();
+        assert.match(
+          await page.locator("#preview-address").inputValue(),
+          /^nodepod-app:\/\/vue-vite\//,
+        );
+        await page.frameLocator("#preview").locator("#route").click();
+        await page.waitForFunction(() =>
+          document.getElementById("preview-address").value.endsWith("#/about"),
+        );
+        await page.locator("#reload-preview").click();
+        await page
+          .frameLocator("#preview")
+          .locator('[data-testid="ready"]')
+          .waitFor();
+        const zip = zipSync({
+          "my-app/package.json": strToU8(
+            JSON.stringify({
+              name: "my-app",
+              scripts: { build: "vite build" },
+            }),
+          ),
+          "my-app/package-lock.json": strToU8(
+            JSON.stringify({ lockfileVersion: 3, packages: { "": {} } }),
+          ),
+          "my-app/src/main.js": strToU8("console.log('upload')"),
+        });
+        await page.locator("#upload").setInputFiles({
+          name: "my-app.zip",
+          mimeType: "application/zip",
+          buffer: Buffer.from(zip),
+        });
+        await page
+          .getByText("ZIP loaded — confirm trusted code to run", {
+            exact: true,
+          })
+          .waitFor();
+        assert.equal(await page.locator("#run").isDisabled(), true);
+        assert.equal(await page.locator("#file-empty").isVisible(), true);
+        await page.locator("#trust").check();
+        assert.equal(await page.locator("#run").isEnabled(), true);
+        await page.locator('[data-file="package.json"]').click();
+        assert.equal(await page.locator("#preview-panel").isVisible(), true);
+        await page.locator("#run").click();
+        await page
+          .frameLocator("#preview")
+          .getByText("Uploaded app", { exact: true })
+          .waitFor();
+        assert.equal(
+          await page
+            .frameLocator("#preview")
+            .locator('[data-testid="ready"]')
+            .count(),
+          0,
+        );
+        assert.match(
+          await page.locator("#preview-address").inputValue(),
+          /^nodepod-app:\/\/my-app\//,
+        );
+        await page.locator("#tab-logs").click();
+        assert.match(
+          await page.locator("#debug-log").innerText(),
+          /Result: passed/,
         );
         await page.locator("#fixture").selectOption("vanilla");
         await page
@@ -264,6 +331,7 @@ try {
       await page.locator("#capabilities").innerText(),
     );
     if (checkEnv) {
+      await page.locator("#tab-terminal").click();
       for (const [command, expected] of [
         ["npm run build", /BUILD ENV=production/],
         ["npm test", /TEST ENV=/],
@@ -290,6 +358,7 @@ try {
       await page.locator("#reset").click();
       await page.getByText("Workspace reset", { exact: true }).waitFor();
     } else if (process.argv.includes("--test-real")) {
+      await page.locator("#tab-terminal").click();
       await page.locator("#send-command").click({ trial: true });
       async function command(text) {
         await page.locator("#command").fill(text);
@@ -338,6 +407,7 @@ try {
       await page.locator("#reset").click();
       await page.getByText("Workspace reset", { exact: true }).waitFor();
     } else if (process.argv.includes("--manual-real")) {
+      await page.locator("#tab-terminal").click();
       await page.locator("#send-command").click({ trial: true });
       for (const command of ["node --version", "npm run dev"]) {
         await page.locator("#command").fill(command);
