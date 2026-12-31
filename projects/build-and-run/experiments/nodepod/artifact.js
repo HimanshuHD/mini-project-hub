@@ -68,6 +68,97 @@ export async function artifactHTML(fs) {
   return "<!doctype html>" + doc.documentElement.outerHTML;
 }
 
+// Runs inside the opaque-origin probe frame, before the app module executes.
+// Keep this function self-contained: its source is serialized into srcdoc.
+function frameStartup(token) {
+  const diagnostics = [];
+  let fatal = false,
+    loadedAt = null,
+    finished = false;
+  const started = performance.now();
+  const bounded = (value) => String(value ?? "").slice(0, 1500);
+  function record(kind, message, stack, isFatal = false) {
+    if (isFatal) fatal = true;
+    if (diagnostics.length >= 8) diagnostics.shift();
+    diagnostics.push({
+      kind,
+      message: bounded(message),
+      stack: bounded(stack),
+    });
+  }
+  addEventListener(
+    "error",
+    (event) => {
+      record(
+        "runtime error",
+        event.message || "Resource/module loading failed",
+        event.error?.stack ||
+          [event.filename, event.lineno, event.colno].join(":"),
+        true,
+      );
+    },
+    true,
+  );
+  addEventListener("unhandledrejection", (event) => {
+    record(
+      "unhandled rejection",
+      event.reason?.message || event.reason,
+      event.reason?.stack,
+      true,
+    );
+  });
+  addEventListener("securitypolicyviolation", (event) => {
+    record(
+      "CSP violation",
+      event.violatedDirective + ": " + event.blockedURI,
+      "",
+    );
+  });
+  // Frameworks can catch an exception and log it instead of bubbling it.
+  for (const level of ["error", "warn"]) {
+    const original = console[level];
+    console[level] = (...args) => {
+      record(
+        "console." + level,
+        args.map((arg) => bounded(arg?.message ?? arg)).join(" "),
+        args.find((arg) => arg?.stack)?.stack,
+      );
+      original.apply(console, args);
+    };
+  }
+  addEventListener(
+    "load",
+    () => {
+      loadedAt = performance.now();
+    },
+    { once: true },
+  );
+  function inspect() {
+    const marker = document.querySelector('[data-testid="ready"]');
+    const ready = marker?.textContent.trim() === "Fixture ready";
+    const settled = loadedAt !== null && performance.now() - loadedAt >= 600;
+    const expired = performance.now() - started >= 8500;
+    if (finished || !(expired || (settled && (ready || fatal)))) return;
+    finished = true;
+    clearInterval(timer);
+    parent.postMessage(
+      {
+        type: "nodepod-fixture-startup",
+        token,
+        ready: Boolean(ready && settled && !fatal),
+        fatal,
+        marker: marker ? bounded(marker.textContent.trim()) : null,
+        loaded: loadedAt !== null,
+        mountChildren:
+          document.querySelector("#app")?.childElementCount ?? null,
+        diagnostics,
+      },
+      "*",
+    );
+  }
+  const timer = setInterval(inspect, 100);
+}
+
 export function probeFixture(html, signal) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement("iframe"),
@@ -82,31 +173,69 @@ export function probeFixture(html, signal) {
       frame.remove();
       error ? reject(error) : resolve();
     };
-    const abort = () => finish(signal.reason);
+    const abort = () => finish(signal.reason || Error("Startup cancelled"));
     const receive = (e) => {
+      const data = e.data;
       if (
-        e.source === frame.contentWindow &&
-        e.origin === "null" &&
-        e.data?.token === token
+        e.source !== frame.contentWindow ||
+        e.origin !== "null" ||
+        data?.token !== token ||
+        data.type !== "nodepod-fixture-startup"
       )
-        finish(e.data.ready ? null : Error("Fixture readiness marker missing"));
+        return;
+      if (data.ready === true) return finish();
+      const evidence = [
+        "Document loaded: " + (data.loaded === true),
+        "Readiness marker: " +
+          (data.marker === null
+            ? "missing"
+            : JSON.stringify(String(data.marker).slice(0, 1500))),
+        "Mount children: " +
+          (Number.isInteger(data.mountChildren)
+            ? data.mountChildren
+            : "unknown"),
+        ...(Array.isArray(data.diagnostics)
+          ? data.diagnostics
+              .slice(0, 8)
+              .map(
+                (d) =>
+                  String(d?.kind).slice(0, 100) +
+                  ": " +
+                  String(d?.message).slice(0, 1500) +
+                  (d?.stack ? "\n" + String(d.stack).slice(0, 1500) : ""),
+              )
+          : []),
+      ];
+      finish(
+        new Error(
+          data.fatal
+            ? "Fixture runtime error"
+            : "Fixture readiness marker missing or incorrect",
+          { cause: new Error(evidence.join("\n")) },
+        ),
+      );
     };
     const timer = setTimeout(
-      () => finish(Error("Fixture startup timed out")),
+      () =>
+        finish(
+          Error(
+            "Fixture startup timed out: no response from sandbox diagnostic bridge",
+          ),
+        ),
       12000,
     );
     window.addEventListener("message", receive);
     signal.addEventListener("abort", abort, { once: true });
-    if (signal.aborted) {
-      abort();
-      return;
-    }
-    frame.srcdoc = html.replace(
-      "</body>",
-      '<script>addEventListener("load",()=>setTimeout(()=>parent.postMessage({token:' +
-        JSON.stringify(token) +
-        ',ready:document.querySelector(\'[data-testid="ready"]\')?.textContent.trim()==="Fixture ready"},"*"),600));</script></body>',
-    );
+    if (signal.aborted) return abort();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const bridge = doc.createElement("script");
+    bridge.textContent =
+      "(" + frameStartup.toString() + ")(" + JSON.stringify(token) + ");";
+    // Run after the existing CSP meta, before any application script.
+    const firstScript = doc.querySelector("script");
+    if (firstScript) firstScript.before(bridge);
+    else doc.head.append(bridge);
+    frame.srcdoc = "<!doctype html>" + doc.documentElement.outerHTML;
     document.body.append(frame);
   });
 }

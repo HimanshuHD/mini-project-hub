@@ -190,12 +190,23 @@ export function createNodepodEngine({
         report.check("npm-test", "passed");
       }
       report.check("startup", "running");
-      const html = await stage("Artifact extraction", () =>
-        deadline(artifact(pod.fs), ctx.signal, timeout, "Artifact"),
-      );
-      await stage("Startup probe", () =>
-        deadline(probe(html, ctx.signal), ctx.signal, 15000, "Startup"),
-      );
+      let html;
+      try {
+        html = await stage("Artifact extraction", () =>
+          deadline(artifact(pod.fs), ctx.signal, timeout, "Artifact"),
+        );
+        await stage("Startup probe", () =>
+          deadline(probe(html, ctx.signal), ctx.signal, 15000, "Startup"),
+        );
+      } catch (error) {
+        if (!ctx.signal.aborted)
+          report.check(
+            "startup",
+            "failed",
+            String(error.message || error).slice(0, 1000),
+          );
+        throw error;
+      }
       report.check("startup", "passed");
       await cleanup();
       return { kind: "html", html, dispose() {} };
