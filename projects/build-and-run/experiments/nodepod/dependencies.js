@@ -259,3 +259,62 @@ export async function reconcileReact(
     throw Error("Nested React version still mismatched");
   report("React lock versions verified (package manifests)");
 }
+
+// Nodepod 1.11.2 can resolve Vite 6's CommonJS facade even for an ESM
+// project. The facade deliberately throws for parseAst, which its Vue build
+// reaches. Vite 6.4.6 already declares a synchronous ESM export for modern
+// Node. Align only this exact, verified package pair in disposable VFS.
+export async function reconcileVite6(
+  fs,
+  files,
+  { signal, report = () => {} } = {},
+) {
+  const project = json(files["package.json"]);
+  const deps = { ...project.dependencies, ...project.devDependencies };
+  if (project.type !== "module" || !deps.vite || !deps["@vitejs/plugin-vue"])
+    return false;
+  const path = ROOT + "vite/package.json";
+  let vite, plugin;
+  try {
+    vite = json(await fs.readFile(path, "utf8"));
+    plugin = json(
+      await fs.readFile(ROOT + "@vitejs/plugin-vue/package.json", "utf8"),
+    );
+  } catch {
+    return false; // Manual build without installed dependencies will fail normally.
+  }
+  if (
+    vite.name !== "vite" ||
+    vite.version !== "6.4.6" ||
+    plugin.name !== "@vitejs/plugin-vue" ||
+    plugin.version !== "5.2.4"
+  )
+    return false;
+  const entry = vite.exports?.["."];
+  if (
+    vite.type !== "module" ||
+    entry?.["module-sync"] !== "./dist/node/index.js" ||
+    entry?.import !== entry["module-sync"] ||
+    plugin.exports?.["."]?.import !== "./dist/index.mjs" ||
+    plugin.exports?.["."]?.require !== "./dist/index.cjs"
+  )
+    return false;
+  if (entry.require === entry.import) return false; // Already applied to this session.
+  if (entry.require !== "./index.cjs") return false;
+  signal?.throwIfAborted();
+  // Confirm the installed target exists, rather than introducing a guessed path.
+  const esm = await fs.readFile(ROOT + "vite/dist/node/index.js", "utf8");
+  if (typeof esm !== "string" || !esm.includes("parseAst"))
+    throw Error("Vite 6 compatibility target missing parseAst");
+  signal?.throwIfAborted();
+  entry.require = entry.import;
+  await fs.writeFile(path, JSON.stringify(vite, null, 2));
+  signal?.throwIfAborted();
+  const installed = json(await fs.readFile(path, "utf8"));
+  if (installed.exports?.["."]?.require !== entry.import)
+    throw Error("Vite 6 compatibility mapping could not be verified");
+  report(
+    "Nodepod compatibility: Vite 6.4.6 + Vue plugin 5.2.4; temporary Vite require export uses its existing synchronous ESM entry. Original project and lockfile unchanged.",
+  );
+  return true;
+}
