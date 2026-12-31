@@ -1,4 +1,4 @@
-// Run against a real locally-built Vite counter fixture dist directory.
+// Run against a real locally-built Vite counter or hash-router fixture dist directory.
 // CHROMIUM_PATH=/path/to/chromium node artifact.browser.mjs /path/to/fixture/dist
 import { chromium } from "playwright";
 import { createServer } from "node:http";
@@ -6,7 +6,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 if (!process.argv[2])
-  throw Error("Pass a real Vite counter build dist directory");
+  throw Error("Pass a real Vite counter or hash-router build dist directory");
 const dist = resolve(process.argv[2]);
 const root = "/home/project/dist/";
 const files = {
@@ -79,6 +79,8 @@ try {
       failure,
     );
   }
+  const router = process.argv.includes("--router");
+  const parentURL = page.url();
   for (const prefix of [null, "./assets/", ".assets/", "assets/", "/assets/"]) {
     const input = { ...files };
     if (prefix !== null)
@@ -87,7 +89,7 @@ try {
         (_, quote) => quote + prefix,
       );
     const evidence = await page.evaluate(async (input) => {
-      const { artifactHTML, probeFixture, policy } =
+      const { artifactHTML, probeFixture, policy, showArtifact } =
         await import("/artifact.js");
       const reads = [];
       const fs = {
@@ -100,7 +102,7 @@ try {
       const html = await artifactHTML(fs);
       await probeFixture(html, new AbortController().signal);
       const doc = new DOMParser().parseFromString(html, "text/html");
-      document.getElementById("preview").srcdoc = html;
+      showArtifact(document.getElementById("preview"), html);
       return {
         reads,
         policy: doc.querySelector("meta[http-equiv='Content-Security-Policy']")
@@ -116,9 +118,35 @@ try {
     assert.equal(evidence.links, 0);
     const frame = page.frameLocator("#preview");
     await frame.locator('[data-testid="ready"]').waitFor();
-    const button = frame.getByRole("button", { name: "Count: 0" });
-    await button.click();
-    await frame.getByRole("button", { name: "Count: 1" }).waitFor();
+    if (router) {
+      await frame.getByText("Home route", { exact: true }).waitFor();
+      await frame.getByRole("link", { name: "About", exact: true }).click();
+      await frame.getByText("About route", { exact: true }).waitFor();
+      assert.equal(
+        await frame.locator("body").evaluate(() => location.hash),
+        "#/about",
+      );
+      await frame.locator("body").evaluate(() => history.back());
+      await frame.getByText("Home route", { exact: true }).waitFor();
+      await frame.locator("body").evaluate(() => history.forward());
+      await frame.getByText("About route", { exact: true }).waitFor();
+      await frame.getByRole("link", { name: "Home", exact: true }).click();
+      await frame.getByText("Home route", { exact: true }).waitFor();
+    } else {
+      const button = frame.getByRole("button", { name: "Count: 0" });
+      await button.click();
+      await frame.getByRole("button", { name: "Count: 1" }).waitFor();
+    }
+    assert.equal(page.url(), parentURL);
+    assert.deepEqual(
+      await frame
+        .locator("body")
+        .evaluate(() => ({
+          origin: window.origin,
+          protocol: location.protocol,
+        })),
+      { origin: "null", protocol: "data:" },
+    );
     if (cssPath)
       assert.equal(
         await frame
@@ -127,7 +155,9 @@ try {
         "rgb(237, 243, 250)",
       );
     console.log(
-      "Actual Vite output rendered, counter interactive (CSS checked if present):",
+      router
+        ? "Actual Vue Router output: Home/About/back/forward verified:"
+        : "Actual Vite output rendered, counter interactive (CSS checked if present):",
       prefix ?? "original Vite output",
     );
   }
@@ -191,8 +221,9 @@ try {
   });
   for (let i = 0; i < 2; i++) {
     const nextHTML = storageHTML.replace("<body>", `<body data-cycle="${i}">`);
-    await page.evaluate((html) => {
-      document.getElementById("preview").srcdoc = html;
+    await page.evaluate(async (html) => {
+      const { showArtifact } = await import("/artifact.js");
+      showArtifact(document.getElementById("preview"), html);
     }, nextHTML);
     await page
       .frameLocator("#preview")
@@ -245,6 +276,11 @@ try {
       expected: /runtime error[\s\S]*crashed after marker/,
     },
     {
+      label: "full-document startup navigation",
+      js: "location.replace('about:blank')",
+      expected: /left the preview document before readiness/,
+    },
+    {
       label: "cancelled",
       js: "void 0",
       abort: true,
@@ -285,6 +321,11 @@ try {
   }
   // No external asset request; inline preview should never fetch a dev server.
   assert.equal(requests.filter((url) => /\/assets\//.test(url)).length, 0);
+  assert.equal(
+    requests.filter((url) => url === parentURL).length,
+    1,
+    "preview must not reload the Hub URL",
+  );
   console.log(
     "Missing asset fails with resolved path; no external asset fetch",
   );

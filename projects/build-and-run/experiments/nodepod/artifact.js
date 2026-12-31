@@ -131,15 +131,55 @@ export async function artifactHTML(fs) {
   return "<!doctype html>" + doc.documentElement.outerHTML;
 }
 
+// srcdoc inherits its parent's base URL. Hash routers then try to update
+// the parent's URL and may reload it inside the iframe on History errors.
+// A data document is self-contained and intrinsically opaque, unlike a
+// host-created blob URL. Inline assets are already validated/extracted above.
+export function artifactDocumentURL(html) {
+  const bytes = new TextEncoder().encode(html);
+  if (bytes.length > 8 * 1024 * 1024)
+    throw Error("Built preview exceeds 8 MiB document limit");
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += 32768)
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 32768)));
+  return "data:text/html;charset=utf-8;base64," + btoa(chunks.join(""));
+}
+
+export function showArtifact(frame, html = null) {
+  const url = html === null ? "about:blank" : artifactDocumentURL(html);
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.removeAttribute("srcdoc");
+  frame.src = url;
+}
+
 // Runs inside the opaque-origin probe frame, before the app module executes.
-// Keep this function self-contained: its source is serialized into srcdoc.
+// Keep this function self-contained: its source is serialized into the preview document.
 function frameStartup(token) {
   const diagnostics = [];
   let fatal = false,
     loadedAt = null,
     finished = false;
   const started = performance.now();
-  const bounded = (value) => String(value ?? "").slice(0, 1500);
+  const documentURL = location.href.split("#")[0];
+  // Do not dump a base64 copy of the application into diagnostic stacks.
+  const bounded = (value) =>
+    String(value ?? "")
+      .replaceAll(documentURL, "preview-document")
+      .slice(0, 1500);
+  function send(phase, details = {}) {
+    parent.postMessage(
+      { type: "nodepod-fixture-startup", token, phase, ...details },
+      "*",
+    );
+  }
+  send("started");
+  addEventListener(
+    "pagehide",
+    () => {
+      if (!finished) send("navigation", { diagnostics });
+    },
+    { once: true },
+  );
   function record(kind, message, stack, isFatal = false) {
     if (isFatal) fatal = true;
     if (diagnostics.length >= 8) diagnostics.shift();
@@ -193,6 +233,7 @@ function frameStartup(token) {
     "load",
     () => {
       loadedAt = performance.now();
+      send("loaded");
     },
     { once: true },
   );
@@ -204,20 +245,14 @@ function frameStartup(token) {
     if (finished || !(expired || (settled && (ready || fatal)))) return;
     finished = true;
     clearInterval(timer);
-    parent.postMessage(
-      {
-        type: "nodepod-fixture-startup",
-        token,
-        ready: Boolean(ready && settled && !fatal),
-        fatal,
-        marker: marker ? bounded(marker.textContent.trim()) : null,
-        loaded: loadedAt !== null,
-        mountChildren:
-          document.querySelector("#app")?.childElementCount ?? null,
-        diagnostics,
-      },
-      "*",
-    );
+    send("result", {
+      ready: Boolean(ready && settled && !fatal),
+      fatal,
+      marker: marker ? bounded(marker.textContent.trim()) : null,
+      loaded: loadedAt !== null,
+      mountChildren: document.querySelector("#app")?.childElementCount ?? null,
+      diagnostics,
+    });
   }
   const timer = setInterval(inspect, 100);
 }
@@ -229,14 +264,38 @@ export function probeFixture(html, signal) {
     frame.setAttribute("sandbox", "allow-scripts");
     frame.style.cssText =
       "position:fixed;left:-200vw;top:0;width:800px;height:600px";
+    let bridgeStarted = false,
+      bridgeLoaded = false,
+      frameLoads = 0,
+      loadTimer,
+      settled = false;
     const finish = (error) => {
+      if (settled) return;
+      settled = true;
       window.removeEventListener("message", receive);
       signal.removeEventListener("abort", abort);
       clearTimeout(timer);
+      clearTimeout(loadTimer);
+      frame.removeEventListener("load", onFrameLoad);
       frame.remove();
       error ? reject(error) : resolve();
     };
     const abort = () => finish(signal.reason || Error("Startup cancelled"));
+    function onFrameLoad() {
+      // The iframe load event also fires after a document replacement. The
+      // active bridge must confirm its own document load. Ignore an initial
+      // blank load before the bridge starts; allow message delivery ordering.
+      if (bridgeStarted) frameLoads++;
+      clearTimeout(loadTimer);
+      loadTimer = setTimeout(() => {
+        if (bridgeStarted && (!bridgeLoaded || frameLoads > 1))
+          finish(
+            Error(
+              "Fixture left the preview document before readiness (loaded without matching sandbox bridge)",
+            ),
+          );
+      }, 1200);
+    }
     const receive = (e) => {
       const data = e.data;
       if (
@@ -246,6 +305,22 @@ export function probeFixture(html, signal) {
         data.type !== "nodepod-fixture-startup"
       )
         return;
+      if (data.phase === "started") {
+        bridgeStarted = true;
+        return;
+      }
+      if (data.phase === "loaded") {
+        bridgeLoaded = true;
+        return;
+      }
+      if (data.phase === "navigation") {
+        return finish(
+          Error(
+            "Fixture left the preview document before readiness (full-document navigation is unsupported)",
+          ),
+        );
+      }
+      if (data.phase !== "result") return;
       if (data.ready === true) return finish();
       const evidence = [
         "Document loaded: " + (data.loaded === true),
@@ -282,12 +357,15 @@ export function probeFixture(html, signal) {
       () =>
         finish(
           Error(
-            "Fixture startup timed out: no response from sandbox diagnostic bridge",
+            bridgeStarted
+              ? "Fixture startup timed out: diagnostic bridge started but did not finish"
+              : "Fixture startup timed out: no response from sandbox diagnostic bridge",
           ),
         ),
       12000,
     );
     window.addEventListener("message", receive);
+    frame.addEventListener("load", onFrameLoad);
     signal.addEventListener("abort", abort, { once: true });
     if (signal.aborted) return abort();
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -298,7 +376,11 @@ export function probeFixture(html, signal) {
     const firstScript = doc.querySelector("script");
     if (firstScript) firstScript.before(bridge);
     else doc.head.append(bridge);
-    frame.srcdoc = "<!doctype html>" + doc.documentElement.outerHTML;
-    document.body.append(frame);
+    try {
+      showArtifact(frame, "<!doctype html>" + doc.documentElement.outerHTML);
+      document.body.append(frame);
+    } catch (error) {
+      finish(error);
+    }
   });
 }

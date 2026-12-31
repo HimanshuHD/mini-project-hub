@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveArtifactPath } from "./artifact.js";
+import { resolveArtifactPath, artifactDocumentURL } from "./artifact.js";
 
 test("normal Vite root/relative and exact Nodepod missing-slash forms resolve to the same built asset", () => {
   for (const prefix of ["./assets/", "assets/", ".assets/", "/assets/"]) {
@@ -48,5 +48,16 @@ test("artifact resolver refuses unrelated, external, traversing and encoded path
   assert.throws(
     () => resolveArtifactPath("assets/index.svg", "svg"),
     /Unsupported artifact extension/,
+  );
+});
+
+test("preview document is a bounded UTF-8 self-contained data URL", () => {
+  const html = "<!doctype html><p>हिन्दी # / ? 😀</p>";
+  const url = artifactDocumentURL(html);
+  assert.ok(url.startsWith("data:text/html;charset=utf-8;base64,"));
+  assert.equal(Buffer.from(url.split(",")[1], "base64").toString("utf8"), html);
+  assert.throws(
+    () => artifactDocumentURL("x".repeat(8 * 1024 * 1024 + 1)),
+    /8 MiB/,
   );
 });
