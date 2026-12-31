@@ -416,7 +416,7 @@ el("preview-build").onclick = async () => {
     await probeFixture(html, new AbortController().signal);
     el("preview").srcdoc = html;
     el("preview-note").textContent =
-      "Built artifact rendered. Manual preview is not a full test/admission result.";
+      "Built artifact rendered. Preview localStorage is temporary and resets on reload; manual preview is not a full test/admission result.";
     status("Manual preview ready");
   } catch (error) {
     status("Preview failed");
@@ -439,7 +439,7 @@ async function execute() {
     showTree(sourceTree(files));
     status("Preparing automatic build");
     el("preview-note").textContent =
-      "Automatic build, test and static artifact preview.";
+      "Automatic production build, test and static artifact preview. Preview localStorage is temporary and resets on reload.";
     const input = await createRunInput(files);
     const engine = createNodepodEngine({
       boot,

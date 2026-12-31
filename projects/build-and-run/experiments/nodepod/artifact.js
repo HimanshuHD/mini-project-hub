@@ -34,6 +34,63 @@ async function readAsset(fs, path, extension) {
     );
   }
 }
+// Serialized into each sandbox document. This is deliberately a small,
+// method-based, per-document facade, not the host's persistent Storage API.
+function installPreviewStorage() {
+  if (window.origin !== "null") return;
+  try {
+    if (window.localStorage) return;
+  } catch (error) {
+    if (error.name !== "SecurityError") throw error;
+  }
+  const entries = new Map();
+  let chars = 0;
+  const storage = Object.freeze({
+    get length() {
+      return entries.size;
+    },
+    key(index) {
+      return [...entries.keys()][Number(index) >>> 0] ?? null;
+    },
+    getItem(key) {
+      return entries.get(String(key)) ?? null;
+    },
+    setItem(key, value) {
+      key = String(key);
+      value = String(value);
+      const old = entries.get(key);
+      const size =
+        chars -
+        (old === undefined ? 0 : key.length + old.length) +
+        key.length +
+        value.length;
+      if (size > 65536 || (old === undefined && entries.size >= 256))
+        throw new DOMException(
+          "Preview storage limit exceeded",
+          "QuotaExceededError",
+        );
+      entries.set(key, value);
+      chars = size;
+    },
+    removeItem(key) {
+      key = String(key);
+      if (entries.has(key)) {
+        chars -= key.length + entries.get(key).length;
+        entries.delete(key);
+      }
+    },
+    clear() {
+      entries.clear();
+      chars = 0;
+    },
+  });
+  Object.defineProperty(window, "localStorage", {
+    value: storage,
+    configurable: false,
+    writable: false,
+  });
+}
+
 export async function artifactHTML(fs) {
   const doc = new DOMParser().parseFromString(
     await fs.readFile(root + "index.html", "utf8"),
@@ -66,6 +123,11 @@ export async function artifactHTML(fs) {
   meta.httpEquiv = "Content-Security-Policy";
   meta.content = policy;
   doc.head.prepend(meta);
+  // Same bootstrap in the hidden readiness probe and displayed artifact.
+  // The CSP is already in force, and nothing is sent to the host document.
+  const bootstrap = doc.createElement("script");
+  bootstrap.textContent = "(" + installPreviewStorage.toString() + ")();";
+  scripts[0].before(bootstrap);
   return "<!doctype html>" + doc.documentElement.outerHTML;
 }
 

@@ -53,6 +53,32 @@ try {
   const requests = [];
   page.on("request", (req) => requests.push(req.url()));
   await page.goto("http://127.0.0.1:" + server.address().port + "/");
+  if (process.argv.includes("--expect-storage-denial")) {
+    // Reproduce the old runtime failure with the actual development-compiled
+    // Pinia artifact: remove only our storage shim, not the CSP or sandbox.
+    const failure = await page.evaluate(async (input) => {
+      const { artifactHTML, probeFixture } = await import("/artifact.js");
+      const html = await artifactHTML({
+        readFile: async (path) => input[path],
+      });
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      doc.querySelector("script:not([type])").remove();
+      try {
+        await probeFixture(
+          "<!doctype html>" + doc.documentElement.outerHTML,
+          new AbortController().signal,
+        );
+      } catch (e) {
+        return e.cause?.message || e.message;
+      }
+      return "Unexpected success";
+    }, files);
+    assert.match(failure, /SecurityError[\s\S]*localStorage/i);
+    console.log(
+      "Reproduced actual Pinia development-bundle storage error:",
+      failure,
+    );
+  }
   for (const prefix of [null, "./assets/", ".assets/", "assets/", "/assets/"]) {
     const input = { ...files };
     if (prefix !== null)
@@ -126,6 +152,60 @@ try {
   }, missing);
   assert.match(failure.message, /missing or unreadable.*assets/);
   assert.equal(failure.cause, "ENOENT");
+  // Real host storage cannot be read or changed by an opaque preview. The
+  // readiness probe and each visible reload begin with a fresh store.
+  const storageHTML = await page.evaluate(async () => {
+    localStorage.setItem("preview-test", "host-value");
+    const { artifactHTML, probeFixture } = await import("/artifact.js");
+    const js = `
+      const assert = (ok, message) => { if (!ok) throw Error(message); };
+      assert(origin === "null", "not opaque");
+      assert(localStorage.length === 0 && localStorage.getItem("preview-test") === null, "storage leaked");
+      localStorage.setItem("preview-test", 42);
+      assert(localStorage.getItem("preview-test") === "42" && localStorage.key(0) === "preview-test" && localStorage.length === 1, "methods");
+      localStorage.setItem("preview-test", "updated");
+      assert(localStorage.length === 1, "update length");
+      localStorage.setItem("__proto__", "key");
+      assert(localStorage.getItem("__proto__") === "key", "special key");
+      localStorage.removeItem("__proto__");
+      assert(localStorage.getItem("__proto__") === null, "remove");
+      let quota = false;
+      try { localStorage.setItem("large", "x".repeat(65537)); } catch(e) { quota = e.name === "QuotaExceededError"; }
+      assert(quota && localStorage.length === 1, "quota or atomicity");
+      localStorage.clear();
+      assert(localStorage.length === 0 && localStorage.key(0) === null, "clear");
+      localStorage.setItem("preview-test", "child-value");
+      let parentDenied = false;
+      try { parent.localStorage.getItem("preview-test"); } catch(e) { parentDenied = e.name === "SecurityError"; }
+      assert(parentDenied, "parent storage reachable");
+      document.querySelector('#app').innerHTML='<p data-testid=ready>Fixture ready</p>';
+    `;
+    const html = await artifactHTML({
+      readFile: async (p) =>
+        p.endsWith("index.html")
+          ? '<html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>'
+          : js,
+    });
+    await probeFixture(html, new AbortController().signal);
+    return html;
+  });
+  for (let i = 0; i < 2; i++) {
+    const nextHTML = storageHTML.replace("<body>", `<body data-cycle="${i}">`);
+    await page.evaluate((html) => {
+      document.getElementById("preview").srcdoc = html;
+    }, nextHTML);
+    await page
+      .frameLocator("#preview")
+      .locator(`body[data-cycle="${i}"] [data-testid="ready"]`)
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("preview-test")),
+      "host-value",
+    );
+  }
+  console.log(
+    "Ephemeral localStorage methods, quota, opaque origin, probe/preview reset and host isolation verified",
+  );
   // Browser-side startup failures must identify the actual exception, not
   // the parent adapter's minified stack. A late real marker may pass.
   const cases = [
@@ -140,9 +220,9 @@ try {
       expected: /runtime error[\s\S]*Pinia initialization example/,
     },
     {
-      label: "opaque-origin storage denial",
-      js: "localStorage.getItem('test')",
-      expected: /runtime error[\s\S]*(SecurityError|localStorage|sandbox)/i,
+      label: "other opaque-origin storage remains denied",
+      js: "sessionStorage.getItem('test')",
+      expected: /runtime error[\s\S]*(SecurityError|sessionStorage|sandbox)/i,
     },
     {
       label: "unhandled rejection",

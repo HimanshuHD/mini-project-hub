@@ -33,7 +33,13 @@ for (const failure of [null, "ci", "build", "test", "startup"]) {
     let disposed = 0;
     const pod = {
       fs: {},
-      async spawn(cmd, args) {
+      async spawn(cmd, args, options) {
+        assert.deepEqual(
+          options?.env,
+          args[0] === "run" && args[1] === "build"
+            ? { NODE_ENV: "production" }
+            : undefined,
+        );
         const label = args.includes("build") ? "build" : args[0];
         commands.push([cmd, ...args].join(" "));
         return {

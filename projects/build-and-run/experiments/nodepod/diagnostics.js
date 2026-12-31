@@ -32,6 +32,7 @@ export function formatDiagnostic(record, { raw = false } = {}) {
     record.command ? "$ " + record.command : record.stage,
     "Elapsed: " + Math.round(record.elapsedMs ?? 0) + " ms",
     ...(record.workdir ? ["Working directory: " + record.workdir] : []),
+    ...(record.environment ? ["Build environment: " + record.environment] : []),
     ...(record.exitCode != null ? ["Exit code: " + record.exitCode] : []),
     ...(record.error
       ? ["Exception (adapter/provider):", formatError(record.error)]
