@@ -5,125 +5,290 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Nodepod feasibility lab</title>
     <style>
+      :root {
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        color: #17243a;
+        background: #edf1f6;
+      }
       * {
         box-sizing: border-box;
       }
+      html,
       body {
-        font: 15px system-ui;
+        width: 100%;
+        height: 100%;
         margin: 0;
-        color: #17243a;
-        background: #f1f5f9;
+        overflow: hidden;
       }
-      header {
-        padding: 20px 24px;
-        background: white;
-        border-bottom: 1px solid #cbd5e1;
+      body {
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
       }
-      h1 {
-        font-size: 23px;
-        margin: 0;
-      }
-      p {
-        margin: 8px 0;
+      [hidden] {
+        display: none !important;
       }
       button,
-      select {
+      select,
+      .upload-label {
         font: inherit;
-        padding: 8px 12px;
-        border: 1px solid #94a3b8;
+        border: 1px solid #c4cfdb;
         border-radius: 6px;
-        background: white;
+        background: #fff;
         color: inherit;
+        padding: 6px 10px;
+        cursor: pointer;
+        min-width: 0;
       }
-      button:disabled {
-        opacity: 0.5;
+      button:hover:not(:disabled),
+      .upload-label:hover {
+        background: #e7edf6;
+      }
+      button:disabled,
+      .upload-label[aria-disabled="true"] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      a:focus-visible,
+      .upload-label:focus-within {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
+      }
+      p {
+        margin: 0;
+      }
+      header {
+        flex: none;
+        min-width: 0;
+        background: #fff;
+        border-bottom: 1px solid #ced7e3;
+      }
+      .titlebar {
+        min-height: 46px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 15px;
+      }
+      h1 {
+        font-size: 19px;
+        line-height: 1.2;
+        margin: 0;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .badge {
+        border: 1px solid #c5d4f3;
+        background: #eef4ff;
+        color: #344c87;
+        padding: 2px 7px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .license {
+        font-size: 12px;
+        color: #315ba0;
+        white-space: nowrap;
+      }
+      .context-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 12px;
+        row-gap: 2px;
+        padding: 5px 15px;
+        color: #536477;
+        background: #f4f7fb;
+        border-top: 1px solid #e6ebf1;
+        font-size: 11px;
+      }
+      .context-strip span {
+        min-width: 0;
+      }
+      .toolbar {
+        flex: none;
+        padding: 7px 15px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+        flex-wrap: wrap;
+        background: #fff;
+        border-bottom: 1px solid #ced7e3;
+      }
+      .project-controls,
+      .run-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      #fixture {
+        max-width: min(290px, 100%);
+      }
+      .upload-label {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      #upload {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+      #run {
+        background: #2458c5;
+        color: #fff;
+        border-color: #2458c5;
+        font-weight: 600;
+      }
+      #run:hover:not(:disabled) {
+        background: #1947aa;
+      }
+      #trust-label {
+        flex-basis: 100%;
+        color: #41536a;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+      }
+      .statusbar {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        padding: 5px 15px;
+        background: #f9fbfd;
+        border-bottom: 1px solid #d6dfe9;
+        font-size: 12px;
+      }
+      #status {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-weight: 600;
+      }
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        background: #64748b;
+        border-radius: 50%;
+        flex: none;
+      }
+      .statusbar[data-state="working"] .status-dot {
+        background: #3b82f6;
+      }
+      .statusbar[data-state="success"] .status-dot {
+        background: #15803d;
+      }
+      .statusbar[data-state="error"] .status-dot {
+        background: #b91c1c;
+      }
+      .statusbar[data-state="warning"] .status-dot {
+        background: #b45309;
+      }
+      #notice {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 15px;
+        background: #fff7e5;
+        color: #794a08;
+        border-bottom: 1px solid #e8d3a4;
+        font-size: 12px;
+      }
+      #notice[data-level="error"] {
+        background: #fff1f0;
+        border-color: #ebc2c0;
+        color: #991b1b;
+      }
+      #notice-label {
+        font-weight: 700;
+        flex: none;
+      }
+      #notice-text {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow-wrap: anywhere;
+      }
+      #notice-logs,
+      #dismiss-notice {
+        font-size: 11px;
+        padding: 3px 7px;
+        flex: none;
       }
       main {
         display: grid;
-        grid-template-columns: minmax(180px, 0.65fr) minmax(0, 1.4fr) minmax(
+        grid-template-columns: minmax(155px, 0.7fr) minmax(0, 1.15fr) minmax(
             0,
-            1.25fr
+            1.5fr
           );
-        gap: 12px;
-        padding: 12px;
+        gap: 8px;
+        padding: 8px;
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
       }
       section {
-        background: white;
+        background: #fff;
         border: 1px solid #cbd5e1;
-        border-radius: 8px;
+        border-radius: 7px;
         overflow: hidden;
         min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
       }
       h2 {
-        font-size: 16px;
-        padding: 12px;
+        font-size: 13px;
+        font-weight: 650;
         margin: 0;
+        padding: 10px 12px;
+        border-bottom: 1px solid #e5eaf0;
+        flex: none;
       }
-      pre {
-        white-space: pre-wrap;
-        overflow: auto;
-        overflow-wrap: anywhere;
-        height: 55vh;
-        margin: 0;
-        background: #111827;
-        color: #e2e8f0;
-        padding: 16px;
+      .mobile-panels {
+        display: none;
       }
-      #activity {
-        background: #17243a;
-        color: #e2e8f0;
-        padding: 12px 16px;
-        border-top: 1px solid #334155;
-      }
-      #activity-label {
-        overflow-wrap: anywhere;
-        font:
-          13px ui-monospace,
-          monospace;
-      }
-      .progress-row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-top: 8px;
-      }
-      progress {
-        flex: 1;
-        width: 100%;
-        height: 12px;
-        accent-color: #38bdf8;
-      }
-      #progress-value {
-        font-size: 12px;
-        white-space: nowrap;
-      }
-      #diagnostics {
-        border-top: 1px solid #cbd5e1;
-        padding: 12px;
-      }
-      #diagnostics summary {
-        cursor: pointer;
-        font-weight: 600;
-      }
+      #files,
+      #file-content,
+      #log,
       #debug-log {
-        height: auto;
-        max-height: 40vh;
-        margin-top: 8px;
-        font-size: 12px;
-      }
-      #debug-count,
-      #copy-status {
-        font-size: 12px;
-        color: #475569;
+        overflow: auto;
+        min-height: 0;
+        min-width: 0;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
       }
       #files {
-        min-height: 200px;
-        max-height: 65vh;
-        overflow: auto;
-        padding: 0 12px 16px;
+        flex: 1;
         font:
-          13px ui-monospace,
+          12px ui-monospace,
           monospace;
+        padding: 0 10px 12px;
       }
       #files summary {
         cursor: pointer;
@@ -131,11 +296,12 @@
       }
       #files ul {
         list-style: none;
-        padding-left: 16px;
+        padding-left: 11px;
         margin: 4px 0;
       }
-      [hidden] {
-        display: none !important;
+      #files li {
+        margin: 3px 0;
+        overflow-wrap: anywhere;
       }
       .file-button {
         display: block;
@@ -146,222 +312,375 @@
         background: transparent;
         font: inherit;
         overflow-wrap: anywhere;
-        color: #17243a;
-        border-radius: 4px;
       }
       .file-button:hover,
       .file-button[aria-current="true"] {
-        background: #dbeafe;
+        background: #dce9fb;
         color: #1e40af;
       }
-      #file-path {
+      #tree-status,
+      #file-info,
+      #preview-note,
+      #command-hint,
+      .test-mode-note {
+        padding: 7px 12px;
+        color: #536477;
+        font-size: 11px;
         overflow-wrap: anywhere;
-        font:
-          13px ui-monospace,
-          monospace;
-        padding: 0 12px;
+        flex: none;
       }
-      #file-info {
-        color: #475569;
-        font-size: 12px;
-        padding: 0 12px;
-      }
-      #file-content {
-        white-space: pre;
-        overflow: auto;
-        height: 55vh;
+      #file-path {
         font:
-          13px ui-monospace,
+          12px ui-monospace,
           monospace;
+        overflow-wrap: anywhere;
+        padding: 8px 12px 0;
+      }
+      #file-panel,
+      #preview-panel,
+      #terminal-panel,
+      #logs-panel {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
       }
       #close-file {
-        margin: 0 12px 8px;
-      }
-      #files li {
-        margin: 4px 0;
-        overflow-wrap: anywhere;
-      }
-      #tree-status,
-      #preview-note,
-      .test-mode-note {
-        margin: 0 12px 12px;
+        align-self: flex-start;
+        margin: 0 10px 6px;
         font-size: 12px;
-        color: #475569;
       }
-      #command-hint {
-        color: #475569;
-        font-size: 12px;
-        padding: 0 12px;
+      pre {
+        white-space: pre-wrap;
         overflow-wrap: anywhere;
-      }
-      #command-form {
+        margin: 0;
         padding: 12px;
-        display: flex;
-        gap: 8px;
-        align-items: center;
         background: #111827;
         color: #e2e8f0;
-      }
-      #command {
-        min-width: 0;
-        flex: 1;
         font:
-          14px ui-monospace,
+          12px/1.5 ui-monospace,
           monospace;
-        padding: 9px;
-        border: 1px solid #64748b;
-        border-radius: 4px;
-        background: #1f2937;
-        color: #f8fafc;
       }
-      .test-mode-note {
-        margin: 0 12px 12px;
-        font-size: 12px;
-        color: #475569;
-      }
-      #command-hint {
-        margin: 8px 0;
-      }
-      #quick-commands {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        padding: 0 12px 12px;
-      }
-      #quick-commands button {
-        font-size: 12px;
-        padding: 5px 8px;
-      }
-      #preview-build {
-        margin: 0 12px 8px;
-      }
-      @media (max-width: 1000px) and (min-width: 701px) {
-        main {
-          grid-template-columns: minmax(160px, 0.65fr) minmax(0, 1.5fr);
-        }
-        main section:last-child {
-          grid-column: 1/-1;
-        }
-      }
-      iframe {
-        display: block;
-        width: 100%;
-        height: 55vh;
-        border: 0;
-      }
-      #status {
-        font-weight: 600;
-      }
-      main {
-        grid-template-columns: minmax(155px, 0.65fr) minmax(0, 1.1fr) minmax(
-            0,
-            1.5fr
-          );
-      }
-      .tabs {
-        display: flex;
-        gap: 4px;
-        padding: 8px;
-        border-bottom: 1px solid #cbd5e1;
-      }
-      .tabs button {
+      #file-content {
         flex: 1;
-        border-color: transparent;
-        font-size: 13px;
-      }
-      .tabs button[aria-selected="true"] {
-        background: #e0e7ff;
-        color: #3730a3;
-        font-weight: 600;
-      }
-      .browser-bar {
-        display: flex;
-        gap: 8px;
-        padding: 10px;
-        background: #e2e8f0;
-        align-items: center;
-      }
-      #preview-address {
-        min-width: 0;
-        width: 100%;
-        font:
-          13px ui-monospace,
-          monospace;
-        border: 1px solid #94a3b8;
-        border-radius: 6px;
-        padding: 9px;
-        background: white;
-      }
-      #preview-note {
-        margin-top: 10px;
+        white-space: pre;
+        background: #f8fafc;
+        color: #17243a;
       }
       .empty {
         color: #64748b;
         padding: 24px 16px;
         text-align: center;
+        margin: auto;
+        font-size: 13px;
       }
-      #file-content {
-        background: #f8fafc;
-        color: #17243a;
+      .tabs {
+        flex: none;
+        display: flex;
+        gap: 4px;
+        padding: 5px;
+        border-bottom: 1px solid #cbd5e1;
       }
-      .upload-label {
-        margin-left: 10px;
+      .tabs button {
+        flex: 1;
+        border-color: transparent;
+        font-size: 12px;
+      }
+      .tabs button[aria-selected="true"],
+      .mobile-panels button[aria-pressed="true"] {
+        background: #e4edfc;
+        color: #234b94;
+        font-weight: 650;
+      }
+      #log {
+        flex: 1;
+      }
+      #activity {
+        flex: none;
+        background: #17243a;
+        color: #e2e8f0;
+        padding: 7px 12px;
+        border-top: 1px solid #334155;
+      }
+      #activity-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+      .progress-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 5px;
+      }
+      progress {
+        flex: 1;
+        width: 100%;
+        height: 10px;
+        accent-color: #38bdf8;
+      }
+      #progress-value {
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      #command-form {
+        flex: none;
+        display: flex;
+        gap: 6px;
+        padding: 8px;
+        align-items: center;
+        background: #111827;
+        color: #e2e8f0;
+      }
+      #command {
+        flex: 1;
+        min-width: 0;
+        font:
+          12px ui-monospace,
+          monospace;
+        padding: 8px;
+        border: 1px solid #64748b;
+        border-radius: 4px;
+        background: #1f2937;
+        color: #fff;
+      }
+      #quick-commands {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        max-height: 80px;
+        overflow: auto;
+        padding: 0 8px 7px;
+      }
+      #quick-commands button {
+        font-size: 11px;
+        padding: 4px 6px;
+      }
+      #command-hint,
+      .test-mode-note {
+        padding: 5px 9px;
+      }
+      #diagnostics {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+        padding: 8px;
+        gap: 6px;
+      }
+      #diagnostics:not([open]) {
+        flex: none;
+      }
+      #diagnostics::details-content {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        gap: 6px;
+      }
+      #diagnostics:not([open])::details-content {
+        display: none;
+      }
+      #diagnostics summary {
+        flex: none;
+        cursor: pointer;
         font-weight: 600;
       }
-      #upload {
-        max-width: 220px;
-        font-size: 13px;
-      }
-      #trust-label {
-        display: block;
-        padding: 8px 0;
-        font-size: 13px;
+      #diagnostics p {
+        color: #536477;
+        font-size: 11px;
       }
       #debug-log {
-        max-height: 55vh;
+        flex: 1;
+        min-height: 0;
       }
-      @media (max-width: 1000px) and (min-width: 701px) {
+      #debug-count,
+      #copy-status {
+        font-size: 11px;
+        color: #475569;
+      }
+      .log-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        flex: none;
+      }
+      .log-actions button {
+        font-size: 11px;
+        padding: 5px 7px;
+      }
+      .browser-bar {
+        flex: none;
+        display: flex;
+        gap: 6px;
+        padding: 8px;
+        background: #edf1f6;
+        align-items: center;
+        border-bottom: 1px solid #dce3ed;
+      }
+      #preview-address {
+        min-width: 0;
+        width: 100%;
+        padding: 7px;
+        background: #fff;
+        border: 1px solid #c4cfdb;
+        border-radius: 5px;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+      #preview-build {
+        flex: none;
+        align-self: flex-start;
+        margin: 0 10px 6px;
+        font-size: 12px;
+      }
+      iframe {
+        flex: 1;
+        display: block;
+        width: 100%;
+        min-height: 0;
+        border: 0;
+      }
+      @media (max-width: 850px) {
+        .mobile-panels {
+          flex: none;
+          display: flex;
+          gap: 4px;
+          padding: 4px 8px;
+          background: #e4eaf2;
+        }
+        .mobile-panels button {
+          flex: 1;
+          font-size: 12px;
+        }
         main {
-          grid-template-columns: minmax(150px, 0.65fr) minmax(0, 1.5fr);
+          grid-template-columns: minmax(0, 1fr);
+          padding: 6px;
+        }
+        main[data-panel="files"] section:not(#explorer),
+        main[data-panel="viewer"] section:not(#viewer),
+        main[data-panel="workspace"] section:not(#workspace) {
+          display: none;
+        }
+        .titlebar {
+          padding: 7px 10px;
+          gap: 7px;
+        }
+        h1 {
+          font-size: 16px;
+        }
+        .context-strip,
+        .toolbar,
+        .statusbar,
+        #notice {
+          padding-left: 10px;
+          padding-right: 10px;
+        }
+        .project-controls,
+        .run-controls {
+          flex-wrap: nowrap;
+        }
+        .project-controls {
+          width: 100%;
+        }
+        #fixture {
+          flex: 1;
+        }
+        .run-controls button {
+          font-size: 12px;
+        }
+        #command-hint,
+        .test-mode-note {
+          display: none;
         }
       }
-      @media (max-width: 700px) {
-        main {
-          grid-template-columns: 1fr;
+      @media (max-height: 500px) {
+        .context-strip {
+          padding-block: 2px;
+        }
+        #preview-note {
+          max-height: 45px;
+          overflow: auto;
+        }
+        .test-mode-note,
+        #command-hint {
+          display: none;
         }
       }
     </style>
   </head>
   <body>
     <header>
-      <h1>Nodepod feasibility lab</h1>
-      <p>
-        Experimental reduced mode · trusted local code only · no Hub admission
-        or navigable live development preview.
-      </p>
-      <p id="capabilities"></p>
-      <label for="fixture">Fixture</label>
-      <select id="fixture" disabled></select>
-      <label class="upload-label" for="upload">Upload ZIP</label>
-      <input
-        id="upload"
-        type="file"
-        accept=".zip,application/zip"
-        aria-label="Upload trusted project ZIP"
-        disabled
-      />
+      <div class="titlebar">
+        <h1>Nodepod lab</h1>
+        <a class="license" href="./nodepod-LICENSE.txt">License</a>
+        <span class="badge">Experimental</span>
+      </div>
+      <div class="context-strip" aria-label="Runtime capabilities">
+        <span>Nodepod 1.11.2 · Reduced mode</span>
+        <span id="capabilities"></span>
+        <span>Trusted code only · Static preview · No Hub admission</span>
+      </div>
+    </header>
+    <div class="toolbar" aria-label="Project and run actions">
+      <div class="project-controls">
+        <label for="fixture">Project</label>
+        <select id="fixture" disabled></select>
+        <label class="upload-label" for="upload"
+          >Upload ZIP
+          <input
+            id="upload"
+            type="file"
+            accept=".zip,application/zip"
+            aria-label="Upload trusted project ZIP"
+            disabled
+          />
+        </label>
+      </div>
+      <div class="run-controls">
+        <button id="run" disabled>Build &amp; test</button>
+        <button id="stop" disabled>Stop</button>
+        <button id="reset" disabled>Reset</button>
+      </div>
       <label id="trust-label" hidden
         ><input type="checkbox" id="trust" /> I trust this project's code and
         dependencies; allow execution</label
       >
-      <button id="run" disabled>Build &amp; test automatically</button>
-      <button id="stop" disabled>Stop command</button>
-      <button id="reset" disabled>Reset workspace</button>
-      <span id="status" role="status">Loading fixtures</span>
-      <p><a href="./nodepod-LICENSE.txt">Nodepod license</a></p>
-    </header>
-    <main>
-      <section>
+    </div>
+    <div class="statusbar" data-state="idle">
+      <span class="status-dot" aria-hidden="true"></span
+      ><span id="status" role="status">Loading fixtures</span>
+    </div>
+    <div id="notice" role="region" aria-label="Run notification" hidden>
+      <strong id="notice-label"></strong
+      ><span id="notice-text" role="status"></span>
+      <button id="notice-logs" type="button">Logs</button
+      ><button
+        id="dismiss-notice"
+        type="button"
+        aria-label="Dismiss notification"
+      >
+        ×
+      </button>
+    </div>
+    <nav class="mobile-panels" aria-label="Workspace panels">
+      <button data-panel-select="files" aria-pressed="false">Files</button>
+      <button data-panel-select="viewer" aria-pressed="false">Viewer</button>
+      <button data-panel-select="workspace" aria-pressed="true">
+        Workspace
+      </button>
+    </nav>
+    <main data-panel="workspace">
+      <section id="explorer">
         <h2>Project files</h2>
         <p id="tree-status">Select a fixture</p>
         <div id="files" aria-label="Project file tree"></div>
@@ -378,7 +697,7 @@
           <pre id="file-content" aria-label="Read-only file contents"></pre>
         </div>
       </section>
-      <section class="workspace">
+      <section id="workspace" class="workspace">
         <div class="tabs" role="tablist" aria-label="Workspace">
           <button
             id="tab-preview"
@@ -461,10 +780,12 @@
               retains its last 64 Ki characters; worker stacks may not be
               exposed.
             </p>
-            <button id="copy-debug" type="button">
-              Copy diagnostic report
-            </button>
-            <button id="copy-raw" type="button">Copy raw output</button>
+            <div class="log-actions">
+              <button id="copy-debug" type="button">
+                Copy diagnostic report
+              </button>
+              <button id="copy-raw" type="button">Copy raw output</button>
+            </div>
             <span id="copy-status" role="status"></span>
             <pre id="debug-log" aria-label="Diagnostic report"></pre>
           </details>
@@ -488,7 +809,7 @@
             />
           </div>
           <p id="preview-note">
-            Use automatic build &amp; test, or run npm ci and npm run build
+            Use Build &amp; test, or install dependencies and run npm run build
             manually, then preview the built output. Dev server navigation and
             HMR are unavailable in reduced mode. Preview localStorage is
             temporary and resets on reload.

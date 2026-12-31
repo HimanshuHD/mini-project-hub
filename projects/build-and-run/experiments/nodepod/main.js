@@ -43,14 +43,42 @@ let previewHTML = null,
   previewToken = null,
   previewHash = "";
 const tabs = ["preview", "terminal", "logs"];
+function selectPanel(name) {
+  document.querySelector("main").dataset.panel = name;
+  for (const btn of document.querySelectorAll("[data-panel-select]"))
+    btn.setAttribute("aria-pressed", String(btn.dataset.panelSelect === name));
+}
+for (const btn of document.querySelectorAll("[data-panel-select]"))
+  btn.onclick = () => selectPanel(btn.dataset.panelSelect);
+function notice(level, message) {
+  el("notice").hidden = false;
+  el("notice").dataset.level = level;
+  el("notice-label").textContent = level === "error" ? "Error" : "Warning";
+  el("notice-text").textContent = message;
+  el("notice-text").title = message;
+}
+function clearNotice() {
+  el("notice").hidden = true;
+}
+el("dismiss-notice").onclick = clearNotice;
+el("notice-logs").onclick = () => selectTab("logs", true);
+const sourceWarning = () => {
+  if (isUpload() && files?.["package.json"] && !files?.["package-lock.json"])
+    notice(
+      "warning",
+      "No package-lock.json — npm install resolves version ranges; builds may vary.",
+    );
+};
 function selectTab(name, focus = false) {
+  selectPanel("workspace");
   for (const tab of tabs) {
     el("tab-" + tab).setAttribute("aria-selected", String(tab === name));
     el("tab-" + tab).tabIndex = tab === name ? 0 : -1;
     el(tab + "-panel").hidden = tab !== name;
   }
   if (focus) el("tab-" + name).focus();
-  if (name === "logs" && environment) el("diagnostics").open = true;
+  if (name === "logs" && (environment || records.length))
+    el("diagnostics").open = true;
 }
 for (const tab of tabs) {
   el("tab-" + tab).onclick = () => selectTab(tab);
@@ -141,8 +169,11 @@ const debugText = (raw = false) =>
     .join("\n\n");
 function renderDebug() {
   el("debug-log").textContent = debugText();
-  el("diagnostics").hidden = !environment;
-  el("no-logs").hidden = Boolean(environment);
+  const hasLogs = Boolean(
+    environment || records.length || browserErrors.length,
+  );
+  el("diagnostics").hidden = !hasLogs;
+  el("no-logs").hidden = hasLogs;
   el("debug-count").textContent = records.length + " stage/command records";
 }
 function diagnostic(record) {
@@ -178,7 +209,24 @@ async function copyDebug(raw) {
 }
 el("copy-debug").onclick = () => copyDebug(false);
 el("copy-raw").onclick = () => copyDebug(true);
-const status = (s) => (el("status").textContent = s);
+const status = (s) => {
+  el("status").textContent = s;
+  el("status").title = s;
+  document.querySelector(".statusbar").dataset.state =
+    /failed|rejected|unavailable/i.test(s)
+      ? "error"
+      : /passed|completed|ready|reset|cleared/i.test(s)
+        ? "success"
+        : /stopped|cancelled|confirm|warning|static source/i.test(s)
+          ? "warning"
+          : busy || manualBusy
+            ? "working"
+            : "idle";
+};
+function showError(message, stage) {
+  notice("error", message);
+  diagnostic({ stage, error: errorDetails(Error(message)) });
+}
 const asset = (name) => new URL(name, document.baseURI);
 el("capabilities").textContent =
   "Secure context: " +
@@ -199,6 +247,7 @@ async function boot(options) {
   });
 }
 function resetLogs() {
+  clearNotice();
   model.reset();
   records = [];
   browserErrors = [];
@@ -214,6 +263,13 @@ function resetLogs() {
   el("copy-status").textContent = "";
   renderDebug();
   scheduleRender();
+  sourceWarning();
+  if (isUpload() && !files?.["package-lock.json"])
+    diagnostic({
+      stage: "Dependency warning",
+      stdout:
+        "No source package-lock.json. npm install resolves dependency ranges; source is unchanged.",
+    });
 }
 function closeFile() {
   fileViewToken++;
@@ -237,8 +293,7 @@ async function viewFile(path, live, button) {
   for (const btn of document.querySelectorAll("[data-file]"))
     btn.removeAttribute("aria-current");
   button.setAttribute("aria-current", "true");
-  if (matchMedia("(max-width: 700px)").matches)
-    el("file-panel").scrollIntoView({ block: "start", behavior: "smooth" });
+  selectPanel("viewer");
   try {
     if (live && !fs) throw Error("Runtime workspace no longer available");
     const { text, bytes } = await readWorkspaceFile(path, files, fs);
@@ -254,13 +309,16 @@ async function viewFile(path, live, button) {
       el("file-content").textContent = error.message || String(error);
   }
 }
-el("close-file").onclick = closeFile;
+el("close-file").onclick = () => {
+  closeFile();
+  selectPanel("files");
+};
 function renderSuggestions() {
   const host = el("quick-commands");
   host.replaceChildren();
   let suggestions = [];
   try {
-    suggestions = npmSuggestions(files);
+    suggestions = npmSuggestions(manual?.commandFiles || files);
   } catch (error) {
     log("Package metadata: " + error.message);
   }
@@ -326,11 +384,12 @@ function showTree(tree, live = false) {
 function controls() {
   const locked = busy || manualBusy;
   const npm = Boolean(
-    files?.["package.json"] &&
-    files?.["package-lock.json"] &&
-    (!isUpload() || el("trust").checked),
+    files?.["package.json"] && (!isUpload() || el("trust").checked),
   );
   el("upload").disabled = locked;
+  document
+    .querySelector(".upload-label")
+    .setAttribute("aria-disabled", String(locked));
   el("trust").disabled = locked;
   el("run").disabled = locked || !npm;
   el("fixture").disabled = locked || !fixtures.length;
@@ -338,6 +397,11 @@ function controls() {
   el("reset").disabled = locked || (!manual && !run);
   el("send-command").disabled = locked || !npm;
   el("command").disabled = locked || !npm;
+  el("command").placeholder = (manual?.commandFiles || files)?.[
+    "package-lock.json"
+  ]
+    ? "npm ci"
+    : "npm install";
   el("preview-build").disabled = locked || !manual?.fs || !manualBuild || !npm;
   for (const button of document.querySelectorAll("[data-command]"))
     button.disabled = locked || !npm;
@@ -365,6 +429,7 @@ async function loadFixture() {
   el("trust").checked = false;
   el("upload").value = "";
   controls();
+  clearNotice();
   status("Loading source");
   el("files").replaceChildren();
   el("tree-status").textContent = "Loading source ZIP";
@@ -389,6 +454,7 @@ async function loadFixture() {
     );
   } catch (error) {
     status("Source unavailable");
+    showError(error.message, "Source loading");
     log(String(error));
   } finally {
     if (id === loadId) {
@@ -403,6 +469,7 @@ function manualEvent(channel, message) {
     scheduleRender();
   } else {
     status(channel === "Command" ? message : channel);
+    if (channel === "Warning") notice("warning", message);
     log(channel + ": " + message);
   }
 }
@@ -412,10 +479,11 @@ async function executeManual(text) {
   selectTab("terminal");
   let command;
   try {
-    command = parseCommand(text, files);
+    command = parseCommand(text, manual?.commandFiles || files);
   } catch (error) {
     log(String(error));
     status("Command rejected");
+    showError(error.message, "Command validation");
     return;
   }
   manualBusy = true;
@@ -439,7 +507,7 @@ async function executeManual(text) {
     el("command").value = "";
     // Invalidate build proof on install, build or dev; clear visible preview each command.
     if (
-      (command.cmd === "npm" && command.args[0] === "ci") ||
+      (command.cmd === "npm" && ["ci", "install"].includes(command.args[0])) ||
       command.args.includes("build") ||
       command.dev
     )
@@ -455,7 +523,10 @@ async function executeManual(text) {
     stopped = /Command stopped|Workspace reset/.test(error.message);
     status(stopped ? "Command stopped" : "Command failed");
     log(String(error));
-    if (!stopped) el("diagnostics").open = true;
+    if (!stopped) {
+      notice("error", error.message);
+      el("diagnostics").open = true;
+    }
   } finally {
     if (manual?.fs) {
       try {
@@ -469,6 +540,7 @@ async function executeManual(text) {
       showTree(sourceTree(files));
     }
     manualBusy = false;
+    renderSuggestions();
     controls();
     if (!el("terminal-panel").hidden) el("command").focus();
   }
@@ -509,6 +581,7 @@ el("preview-build").onclick = async () => {
     status("Manual preview ready");
   } catch (error) {
     status("Preview failed");
+    notice("error", error.message);
     log(String(error));
     diagnostic({ stage: "Manual preview", error: errorDetails(error) });
     el("diagnostics").open = true;
@@ -546,6 +619,7 @@ async function execute() {
           scheduleRender();
         } else {
           status(event.title === "Command" ? event.message : event.title);
+          if (event.title === "Warning") notice("warning", event.message);
           log(event.title + ": " + event.message);
         }
       }
@@ -571,7 +645,14 @@ async function execute() {
           "\nCleanup errors: " +
           JSON.stringify(event.result.cleanupErrors);
         renderDebug();
-        if (event.result.state === "failed") el("diagnostics").open = true;
+        if (event.result.state === "failed") {
+          notice(
+            "error",
+            event.result.error ||
+              "Build or startup failed. See logs for details.",
+          );
+          el("diagnostics").open = true;
+        }
         window.lastResult = event.result;
       }
     });
@@ -587,6 +668,7 @@ async function execute() {
     } else if (result.state === "failed") selectTab("logs");
   } catch (err) {
     status("failed");
+    notice("error", err.message);
     log(String(err));
     diagnostic({ stage: "Lab setup", error: errorDetails(err) });
     el("diagnostics").open = true;
@@ -610,6 +692,7 @@ el("stop").onclick = async () => {
     diagnostic({ stage: "Stop / cleanup", error: errorDetails(error) });
     el("diagnostics").open = true;
     status("Cleanup failed");
+    notice("error", error.message);
   }
 };
 el("reset").onclick = async () => {
@@ -623,6 +706,7 @@ el("reset").onclick = async () => {
   } catch (error) {
     diagnostic({ stage: "Reset", error: errorDetails(error) });
     status("Reset failed");
+    notice("error", error.message);
   } finally {
     busy = false;
     controls();
@@ -669,7 +753,8 @@ el("upload").onchange = async () => {
     el("preview-note").textContent =
       "Trusted upload only. Nodepod executes build scripts in its worker; this is not an untrusted-code security boundary. Expect single-entry Vite dist output.";
   } catch (error) {
-    status("ZIP rejected: " + error.message);
+    status("ZIP rejected");
+    showError(error.message, "ZIP validation");
     log(String(error));
   } finally {
     el("upload").value = "";
@@ -697,5 +782,6 @@ fetch(asset("fixtures/fixtures.json"))
   })
   .catch((e) => {
     status("Fixture manifest unavailable");
+    showError(e.message, "Fixture manifest");
     log(String(e));
   });

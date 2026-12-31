@@ -1,5 +1,10 @@
-import { reconcileReact } from "./dependencies.js";
-import { fixtureFiles, reducedOptions, buildEnvironment } from "./adapter.js";
+import { reconcileReact, readRuntimeLock } from "./dependencies.js";
+import {
+  fixtureFiles,
+  reducedOptions,
+  buildEnvironment,
+  installFlags,
+} from "./adapter.js";
 import { errorDetails, tail } from "./diagnostics.js";
 
 const ROOT = reducedOptions.workdir;
@@ -135,7 +140,12 @@ export function npmSuggestions(files) {
           description: "Install locked dependencies; lifecycle hooks disabled",
         },
       ]
-    : [];
+    : [
+        {
+          command: "npm install",
+          description: "Resolve declared ranges; runtime lock may be generated",
+        },
+      ];
   for (const [name, script] of Object.entries(scripts))
     result.push({
       command: name === "test" ? "npm test" : "npm run " + name,
@@ -157,7 +167,12 @@ export function parseCommand(text, files) {
     "node -v": ["node", ["-v"]],
     "npm --version": ["npm", ["--version"]],
     "npm -v": ["npm", ["-v"]],
-    "npm ci": ["npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]],
+    "npm ci": ["npm", ["ci", ...installFlags]],
+    "npm install": ["npm", ["install", ...installFlags]],
+    "npm install --ignore-scripts --no-audit --no-fund": [
+      "npm",
+      ["install", ...installFlags],
+    ],
     "npm ci --ignore-scripts --no-audit --no-fund": [
       "npm",
       ["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
@@ -165,7 +180,11 @@ export function parseCommand(text, files) {
   };
   if (Object.hasOwn(exact, normalized)) {
     if (normalized.startsWith("npm ci") && !files?.["package-lock.json"])
-      throw Error("Locked npm fixture required");
+      throw Error(
+        "npm ci requires a package-lock.json; use npm install first.",
+      );
+    if (normalized.startsWith("npm install") && files?.["package-lock.json"])
+      throw Error("This project has a lockfile; use npm ci.");
     const [cmd, args] = exact[normalized];
     return { cmd, args, label: [cmd, ...args].join(" "), dev: false };
   }
@@ -185,7 +204,7 @@ export function parseCommand(text, files) {
     };
   }
   throw Error(
-    "Command not allowed in this experimental lab. Use declared npm scripts, npm ci, pwd, ls, node --version or npm --version.",
+    "Command not allowed in this experimental lab. Use declared npm scripts, npm ci or npm install, pwd, ls, node --version or npm --version.",
   );
 }
 
@@ -222,7 +241,12 @@ export function createManualWorkspace({
     disposed = false,
     current,
     bootPending,
-    disposal;
+    disposal,
+    generatedLock = null;
+  const commandFiles = () =>
+    generatedLock && !files["package-lock.json"]
+      ? { ...files, "package-lock.json": generatedLock }
+      : files;
   const notify = (channel, text) => onEvent(channel, text);
   const diagnose = (record) => {
     try {
@@ -269,13 +293,18 @@ export function createManualWorkspace({
     if (env) notify("Build mode", "NODE_ENV=production");
     try {
       const instance = await ensure(signal);
+      if (command.cmd === "npm" && command.args[0] === "install")
+        notify(
+          "Warning",
+          "No source lockfile; npm install resolves dependency ranges.",
+        );
       if (
         command.cmd === "npm" &&
         command.args[0] === "run" &&
         command.args[1] === "build"
       )
         await withDeadline(
-          reconcileReact(instance.fs, files, {
+          reconcileReact(instance.fs, commandFiles(), {
             signal,
             report: (message) => {
               notify("Dependencies", message);
@@ -326,6 +355,19 @@ export function createManualWorkspace({
       notify("Exit", command.label + ": " + result.exitCode);
       if (result.exitCode !== 0)
         throw Error(command.label + " failed with exit " + result.exitCode);
+      if (
+        command.cmd === "npm" &&
+        command.args[0] === "install" &&
+        !files["package-lock.json"]
+      ) {
+        generatedLock = await readRuntimeLock(instance.fs);
+        notify(
+          generatedLock ? "Dependencies" : "Warning",
+          generatedLock
+            ? "Runtime lockfile generated; original source unchanged."
+            : "Provider did not produce a usable runtime lockfile.",
+        );
+      }
       return result;
     } catch (e) {
       error = errorDetails(e);
@@ -347,6 +389,7 @@ export function createManualWorkspace({
           });
           const old = pod;
           pod = null;
+          generatedLock = null;
           await old?.teardown();
           notify(
             "Reset",
@@ -376,9 +419,12 @@ export function createManualWorkspace({
     get fs() {
       return pod?.fs;
     },
+    get commandFiles() {
+      return commandFiles();
+    },
     run(text) {
       if (disposed || current) throw Error("Workspace busy or closed");
-      const command = parseCommand(text, files);
+      const command = parseCommand(text, commandFiles());
       const controller = new AbortController();
       const task = Promise.resolve()
         .then(() => execute(command, controller.signal))

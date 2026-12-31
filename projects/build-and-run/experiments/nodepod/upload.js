@@ -47,15 +47,11 @@ export function readProjectZip(bytes) {
       if (Object.hasOwn(archive, parts.slice(0, i).join("/")))
         throw Error("Conflicting ZIP paths");
   }
-  const roots = paths
-    .filter((p) => p === "package.json" || p.endsWith("/package.json"))
-    .filter((p) =>
-      Object.hasOwn(archive, p.replace(/package\.json$/, "package-lock.json")),
-    );
+  const roots = paths.filter(
+    (p) => p === "package.json" || p.endsWith("/package.json"),
+  );
   if (roots.length !== 1)
-    throw Error(
-      "ZIP must contain one locked npm project (package.json + package-lock.json)",
-    );
+    throw Error("ZIP must contain one npm project (package.json)");
   const prefix = roots[0].slice(0, -"package.json".length);
   if (prefix && paths.some((p) => !p.startsWith(prefix)))
     throw Error("ZIP contains files outside its project root");
@@ -65,14 +61,25 @@ export function readProjectZip(bytes) {
   const decode = (p) =>
     JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(files[p]));
   const pkg = decode("package.json"),
-    lock = decode("package-lock.json");
+    lock = files["package-lock.json"] ? decode("package-lock.json") : null;
+  if (!pkg || typeof pkg !== "object" || Array.isArray(pkg))
+    throw Error("Invalid package.json");
   if (
-    !pkg ||
-    typeof pkg !== "object" ||
-    !lock?.packages ||
-    ![2, 3].includes(lock.lockfileVersion)
+    files["package-lock.json"] &&
+    (!lock?.packages || ![2, 3].includes(lock.lockfileVersion))
   )
     throw Error("Expected npm lockfile version 2 or 3");
+  if (
+    !files["package-lock.json"] &&
+    (files["pnpm-lock.yaml"] ||
+      files["yarn.lock"] ||
+      files["bun.lock"] ||
+      files["bun.lockb"] ||
+      files["npm-shrinkwrap.json"])
+  )
+    throw Error(
+      "This experiment supports npm package-lock.json or npm projects without a lock; other package-manager locks are unsupported",
+    );
   if (typeof pkg.scripts?.build !== "string" || !pkg.scripts.build.trim())
     throw Error("ZIP must declare an npm build script");
   if (pkg.workspaces)

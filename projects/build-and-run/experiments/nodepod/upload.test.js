@@ -24,7 +24,7 @@ test("ZIP root and wrapped project preserve source bytes", () => {
     assert.deepEqual(result.files, project);
   }
 });
-test("ZIP rejects traversal, dependency trees, ambiguous roots and missing lock", () => {
+test("ZIP rejects traversal, dependency trees, ambiguous roots and invalid locks", () => {
   for (const file of [
     "../bad",
     "/bad",
@@ -38,8 +38,8 @@ test("ZIP rejects traversal, dependency trees, ambiguous roots and missing lock"
       /Unsafe/,
     );
   assert.throws(
-    () => readProjectZip(zipSync({ "package.json": project["package.json"] })),
-    /locked npm/,
+    () => readProjectZip(zipSync({ "index.html": strToU8("html") })),
+    /one npm/,
   );
   assert.throws(
     () =>
@@ -50,7 +50,7 @@ test("ZIP rejects traversal, dependency trees, ambiguous roots and missing lock"
           "nested/package-lock.json": project["package-lock.json"],
         }),
       ),
-    /one locked/,
+    /one npm/,
   );
 });
 test("ZIP limits entry count", () => {
@@ -58,4 +58,31 @@ test("ZIP limits entry count", () => {
     Array.from({ length: 1501 }, (_, i) => ["f" + i, strToU8("x")]),
   );
   assert.throws(() => readProjectZip(zipSync(files)), /1,500/);
+});
+
+test("unlocked source root accepted without synthesizing a lock; invalid or alternative lock rejected", () => {
+  const unlocked = { ...project };
+  delete unlocked["package-lock.json"];
+  for (const prefix of ["", "outer/"]) {
+    const result = readProjectZip(
+      zipSync(
+        Object.fromEntries(
+          Object.entries(unlocked).map(([p, b]) => [prefix + p, b]),
+        ),
+      ),
+    );
+    assert.deepEqual(result.files, unlocked);
+  }
+  assert.throws(
+    () =>
+      readProjectZip(
+        zipSync({ ...unlocked, "package-lock.json": strToU8("{}") }),
+      ),
+    /Expected npm lockfile/,
+  );
+  assert.throws(
+    () =>
+      readProjectZip(zipSync({ ...unlocked, "pnpm-lock.yaml": strToU8("x") })),
+    /unsupported/,
+  );
 });

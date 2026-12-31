@@ -1,4 +1,4 @@
-import { reconcileReact } from "./dependencies.js";
+import { reconcileReact, readRuntimeLock } from "./dependencies.js";
 import { errorDetails, tail } from "./diagnostics.js";
 import { engineReporter } from "../../src/services/runtimeContract.js";
 
@@ -23,9 +23,9 @@ export function buildEnvironment(cmd, args) {
 }
 
 export function fixtureFiles(files) {
-  if (!files["package.json"] || !files["package-lock.json"])
+  if (!files["package.json"])
     throw Error(
-      "Locked npm fixture required; use the lightweight engine for plain HTML.",
+      "npm package.json required; use the lightweight engine for plain HTML.",
     );
   return Object.fromEntries(
     Object.entries(files).map(([path, bytes]) => {
@@ -47,6 +47,10 @@ export function fixtureFiles(files) {
   );
 }
 
+export const installFlags = ["--ignore-scripts", "--no-audit", "--no-fund"];
+export function installArgs(files) {
+  return [files["package-lock.json"] ? "ci" : "install", ...installFlags];
+}
 function deadline(work, signal, ms, label) {
   return new Promise((resolve, reject) => {
     function finish(fn, value) {
@@ -193,15 +197,31 @@ export function createNodepodEngine({
       }
       await command("node", ["-e", "console.log('Nodepod process ready')"]);
       report.check("build", "running");
-      await command("npm", [
-        "ci",
-        "--ignore-scripts",
-        "--no-audit",
-        "--no-fund",
-      ]);
+      const unlocked = !ctx.input.files["package-lock.json"];
+      if (unlocked) {
+        const message =
+          "No source package-lock.json; npm install resolves dependency ranges. Versions may differ between runs.";
+        report.progress("Warning", message);
+        emitDiagnostic({
+          stage: "Dependency resolution warning",
+          stdout: message,
+        });
+      }
+      await command("npm", installArgs(ctx.input.files));
+      const generatedLock = unlocked ? await readRuntimeLock(pod.fs) : null;
+      if (unlocked) {
+        const message = generatedLock
+          ? "Runtime lockfile generated; original source ZIP unchanged."
+          : "Provider did not produce a usable runtime lockfile.";
+        report.progress(generatedLock ? "Dependencies" : "Warning", message);
+        emitDiagnostic({ stage: "Runtime lockfile", stdout: message });
+      }
+      const auditFiles = generatedLock
+        ? { ...ctx.input.files, "package-lock.json": generatedLock }
+        : ctx.input.files;
       await stage("React dependency audit", () =>
         deadline(
-          reconcileReact(pod.fs, ctx.input.files, {
+          reconcileReact(pod.fs, auditFiles, {
             signal: ctx.signal,
             report: (message) => {
               report.progress("Dependencies", message);
