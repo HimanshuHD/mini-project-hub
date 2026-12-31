@@ -7,6 +7,7 @@ const json = (bytes) =>
   JSON.parse(typeof bytes === "string" ? bytes : decoder.decode(bytes));
 const names = ["react", "react-dom"];
 export function lockedReact(files) {
+  if (!files["package-lock.json"]) return [];
   const lock = json(files["package-lock.json"]);
   const entries = names.map((name) => [
     name,
@@ -129,6 +130,22 @@ async function download(name, entry, signal) {
     ),
   );
 }
+export async function readRuntimeLock(fs) {
+  try {
+    const data = await fs.readFile("/home/project/package-lock.json");
+    const bytes =
+      typeof data === "string" ? new TextEncoder().encode(data) : data;
+    const lock = json(bytes);
+    if (
+      bytes instanceof Uint8Array &&
+      [2, 3].includes(lock.lockfileVersion) &&
+      lock.packages &&
+      typeof lock.packages === "object"
+    )
+      return bytes;
+  } catch {}
+  return null;
+}
 async function version(fs, path) {
   try {
     return (
@@ -150,7 +167,39 @@ export async function reconcileReact(
     ? AbortSignal.any([signal, AbortSignal.timeout(60000)])
     : AbortSignal.timeout(60000);
   const locked = lockedReact(files);
-  if (!locked.length) return;
+  if (!locked.length) {
+    const pkg = json(files["package.json"]);
+    const deps = {
+      ...pkg.dependencies,
+      ...pkg.devDependencies,
+      ...pkg.peerDependencies,
+    };
+    if (!Object.hasOwn(deps, "react") && !Object.hasOwn(deps, "react-dom"))
+      return;
+    const react = await version(fs, ROOT + "react"),
+      dom = await version(fs, ROOT + "react-dom");
+    const nested = await version(fs, ROOT + "react-dom/node_modules/react");
+    report(
+      "Unpinned React manifests: React " +
+        react +
+        "; React DOM " +
+        dom +
+        "; nested React " +
+        nested,
+    );
+    if (
+      (react !== "missing/unreadable" &&
+        dom !== "missing/unreadable" &&
+        react !== dom) ||
+      (nested !== "missing/unreadable" &&
+        dom !== "missing/unreadable" &&
+        nested !== dom)
+    )
+      throw Error(
+        "React version mismatch without a matching lockfile; provide a lockfile with matching React and React DOM versions.",
+      );
+    return;
+  }
   const lock = json(files["package-lock.json"]);
   const nested = ROOT + "react-dom/node_modules/react";
   const nestedEntry =

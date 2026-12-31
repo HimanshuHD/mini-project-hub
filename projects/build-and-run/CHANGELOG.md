@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Accept trusted npm ZIPs without a package-lock.json, selecting npm install with a reproducibility warning; retain npm ci for valid locks and preserve original source bytes (#57).
+- Compact the Nodepod lab into a fixed viewport workspace with independently scrolling panels, grouped controls, mobile panel switching and actionable warning/error notices (#57).
+
 - Diagnose and recover mismatched React/React DOM packages using verified lockfile archives before Nodepod builds (#57).
 - Add trusted locked project ZIP import, independent file viewer, Preview/Terminal/Logs tabs, and a virtual nodepod-app address with reload in the experimental workspace (#57).
 

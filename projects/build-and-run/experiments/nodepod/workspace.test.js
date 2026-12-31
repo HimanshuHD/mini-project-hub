@@ -219,7 +219,10 @@ test("suggestions derive npm scripts and lock status, not shell shortcuts", () =
     /does not declare/,
   );
   assert.deepEqual(npmSuggestions({ "index.html": b("hi") }), []);
-  assert.deepEqual(npmSuggestions({ "package.json": b("{}") }), []);
+  assert.deepEqual(
+    npmSuggestions({ "package.json": b("{}") }).map((s) => s.command),
+    ["npm install"],
+  );
 });
 
 test("bounded read-only file viewer reads source and live bytes, rejects binary, large and traversal", async () => {
@@ -258,4 +261,51 @@ test("bounded read-only file viewer reads source and live bytes, rejects binary,
     /limit/,
   );
   await assert.rejects(readWorkspaceFile("missing", {}), /unavailable/);
+});
+
+test("manual unlocked install enables ci only when a generated runtime lock exists", async () => {
+  const source = { ...files };
+  delete source["package-lock.json"];
+  assert.deepEqual(parseCommand("npm install", source).args, [
+    "install",
+    "--ignore-scripts",
+    "--no-audit",
+    "--no-fund",
+  ]);
+  assert.throws(
+    () => parseCommand("npm ci", source),
+    /requires a package-lock/,
+  );
+  assert.throws(() => parseCommand("npm install", files), /use npm ci/);
+  let installed = false;
+  const commands = [];
+  const manual = createManualWorkspace({
+    files: source,
+    boot: async () => ({
+      fs: {
+        async readFile() {
+          if (!installed) throw Error("not generated");
+          return b(
+            JSON.stringify({ lockfileVersion: 3, packages: { "": {} } }),
+          );
+        },
+      },
+      async spawn(cmd, args) {
+        commands.push(args[0]);
+        if (args[0] === "install") installed = true;
+        return {
+          on() {},
+          kill() {},
+          completion: Promise.resolve({ exitCode: 0 }),
+        };
+      },
+      async teardown() {},
+    }),
+  });
+  await manual.run("npm install");
+  assert.ok(manual.commandFiles["package-lock.json"]);
+  assert.equal(Object.hasOwn(source, "package-lock.json"), false);
+  await manual.run("npm ci");
+  assert.deepEqual(commands, ["install", "ci"]);
+  await manual.dispose();
 });

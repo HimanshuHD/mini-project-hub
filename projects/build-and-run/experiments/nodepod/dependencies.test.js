@@ -104,3 +104,22 @@ test("package archive parser rejects traversal", () => {
   block[156] = 48;
   assert.throws(() => parsePackageTar(block), /Unsafe/);
 });
+
+test("unlocked React mismatches fail explicitly without rewriting dependencies", async () => {
+  const source = {
+    "package.json": enc(
+      JSON.stringify({
+        dependencies: { react: "^19.2.0", "react-dom": "^19.2.0" },
+      }),
+    ),
+  };
+  await assert.rejects(
+    reconcileReact(mock(), source),
+    /React version mismatch without a matching lockfile/,
+  );
+  await reconcileReact(mock("19.2.0", "19.2.0"), source, {
+    fetchPackage: () => {
+      throw Error("must not fetch");
+    },
+  });
+});

@@ -68,13 +68,13 @@ try {
               window.mockBoots=(window.mockBoots||0)+1;
               let installed=false,built=false;
               return {fs:{
-                async readFile(path,encoding){if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "if(origin!=='null'||localStorage.getItem('preview-check')!==null)throw Error('preview storage not isolated');localStorage.setItem('preview-check','ok');document.querySelector('#app').innerHTML='<button id=route>Go</button><p></p>';document.querySelector('#route').onclick=()=>history.pushState({},'', '#/about');"+(isUpload?"document.querySelector('p').textContent='Uploaded app'":"document.querySelector('p').setAttribute('data-testid','ready');document.querySelector('p').textContent='Fixture ready'");},
+                async readFile(path,encoding){if(path.endsWith('package-lock.json')&&installed)return new TextEncoder().encode(JSON.stringify({lockfileVersion:3,packages:{'':{}}}));if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "if(origin!=='null'||localStorage.getItem('preview-check')!==null)throw Error('preview storage not isolated');localStorage.setItem('preview-check','ok');document.querySelector('#app').innerHTML='<button id=route>Go</button><p></p>';document.querySelector('#route').onclick=()=>history.pushState({},'', '#/about');"+(isUpload?"document.querySelector('p').textContent='Uploaded app'":"document.querySelector('p').setAttribute('data-testid','ready');document.querySelector('p').textContent='Fixture ready'");},
                 async readdir(path){if(path.endsWith('/src'))return ['main.js'];if(path.endsWith('/dist'))return ['index.html'];return ['src','package.json','package-lock.json',...(installed?['node_modules']:[]),...(built?['dist']:[])];},
                 async stat(path){return {isDirectory:/\\/(src|dist|node_modules)$/.test(path),isFile:/\\.(json|js|html)$/.test(path)};}
               },async spawn(cmd,args){
                 const listeners={};let resolve;const completion=new Promise(r=>resolve=r);
                 const dev=args.includes('dev');
-                setTimeout(()=>{if(args.includes('ci'))installed=true;if(args.includes('build'))built=true;listeners.output?.(dev?'Dev command is running\\n':'Command ok\\n');if(!dev)resolve({exitCode:0});},50);
+                setTimeout(()=>{if(args.includes('ci')||args.includes('install'))installed=true;window.mockCommands=(window.mockCommands||[]).concat(args[0]);if(args.includes('build'))built=true;listeners.output?.(dev?'Dev command is running\\n':'Command ok\\n');if(!dev)resolve({exitCode:0});},50);
                 return {on(n,fn){listeners[n]=fn;},kill(){resolve({exitCode:130});},completion};
               },async teardown(){}};
             }
@@ -98,7 +98,25 @@ try {
         }),
       );
       await page.goto("http://127.0.0.1:" + server.address().port + prefix);
+      const pick = async (name) => {
+        if (viewport.width <= 850)
+          await page.locator('[data-panel-select="' + name + '"]').click();
+      };
+      const checkViewport = async () =>
+        assert.ok(
+          await page.evaluate(() => {
+            const main = document.querySelector("main").getBoundingClientRect();
+            return (
+              document.documentElement.scrollWidth <= innerWidth &&
+              document.documentElement.scrollHeight <= innerHeight &&
+              main.bottom <= innerHeight + 1 &&
+              main.height > 100
+            );
+          }),
+          "fixed viewport workspace",
+        );
       if (workspaceMock) {
+        await checkViewport();
         await page.locator("#tab-terminal").click();
         await page.locator("#command").waitFor();
         await page.locator("#send-command").click({ trial: true });
@@ -117,6 +135,7 @@ try {
             "npm run test:node",
           ],
         );
+        await pick("files");
         await page.locator('[data-file="package.json"]').click();
         await page
           .locator("#file-content")
@@ -124,6 +143,8 @@ try {
           .waitFor();
         await page.locator("#close-file").click();
         const run = async (text) => {
+          await pick("workspace");
+          await page.locator("#tab-terminal").click();
           await page.locator("#command").fill(text);
           await page.locator("#send-command").click();
         };
@@ -142,6 +163,7 @@ try {
         await run("npm run build");
         await page.getByText("Command completed", { exact: true }).waitFor();
         assert.match(await page.locator("#files").innerText(), /dist/);
+        await pick("files");
         await page
           .locator("#files summary")
           .filter({ hasText: /^dist$/ })
@@ -150,6 +172,7 @@ try {
         await page.getByText("runtime file content", { exact: true }).waitFor();
         await page.locator("#close-file").click();
         assert.equal(await page.evaluate(() => window.mockBoots), 1);
+        await pick("workspace");
         await page.locator("#tab-preview").click();
         await page.locator("#preview-build").click();
         await page.getByText("Manual preview ready", { exact: true }).waitFor();
@@ -184,9 +207,7 @@ try {
               scripts: { build: "vite build" },
             }),
           ),
-          "my-app/package-lock.json": strToU8(
-            JSON.stringify({ lockfileVersion: 3, packages: { "": {} } }),
-          ),
+
           "my-app/src/main.js": strToU8("console.log('upload')"),
         });
         await page.locator("#upload").setInputFiles({
@@ -200,11 +221,24 @@ try {
           })
           .waitFor();
         assert.equal(await page.locator("#run").isDisabled(), true);
+        await pick("viewer");
         assert.equal(await page.locator("#file-empty").isVisible(), true);
+        assert.equal(
+          await page.locator("#notice").getAttribute("data-level"),
+          "warning",
+        );
+        await checkViewport();
         await page.locator("#trust").check();
         assert.equal(await page.locator("#run").isEnabled(), true);
+        await pick("files");
         await page.locator('[data-file="package.json"]').click();
+        await pick("workspace");
         assert.equal(await page.locator("#preview-panel").isVisible(), true);
+        await page.locator("#tab-terminal").click();
+        assert.match(
+          await page.locator("#quick-commands").innerText(),
+          /npm install/,
+        );
         await page.locator("#run").click();
         await page
           .frameLocator("#preview")
@@ -221,6 +255,9 @@ try {
           await page.locator("#preview-address").inputValue(),
           /^nodepod-app:\/\/my-app\//,
         );
+        assert.ok(
+          await page.evaluate(() => window.mockCommands.includes("install")),
+        );
         await page.locator("#tab-logs").click();
         assert.match(
           await page.locator("#debug-log").innerText(),
@@ -233,6 +270,7 @@ try {
         assert.match(await page.locator("#files").innerText(), /index.html/);
         assert.equal(await page.locator("#send-command").isDisabled(), true);
         assert.equal(await page.locator("#quick-commands button").count(), 0);
+        await pick("files");
         await page.locator('[data-file="index.html"]').click();
         assert.match(
           await page.locator("#file-content").innerText(),
@@ -243,6 +281,7 @@ try {
             () => document.documentElement.scrollWidth <= innerWidth,
           ),
         );
+        await checkViewport();
         console.log("Mock workspace verified", viewport);
         await page.close();
         continue;
@@ -257,6 +296,12 @@ try {
       await page.getByText("75%", { exact: true }).waitFor();
       assert.equal(await page.locator("#progress").getAttribute("value"), "75");
       await page.getByText("failed", { exact: true }).waitFor();
+      assert.equal(
+        await page.locator("#notice").getAttribute("data-level"),
+        "error",
+      );
+      await checkViewport();
+      await page.locator("#notice-logs").click();
       assert.equal(await page.locator("#activity").isVisible(), false);
       assert.equal(
         await page.locator("#diagnostics").evaluate((e) => e.open),
@@ -266,6 +311,12 @@ try {
         await page.locator("#debug-log").innerText(),
         /Exit code: 7/,
       );
+      assert.ok(await page.locator("#debug-log").evaluate((e) => {
+        const panel = document.querySelector("#logs-panel").getBoundingClientRect();
+        const rect = e.getBoundingClientRect();
+        return rect.height > 0 && rect.bottom <= panel.bottom + 1 &&
+          getComputedStyle(e).overflowY === "auto";
+      }), "Diagnostic output must scroll inside its panel");
       assert.match(
         await page.locator("#debug-log").innerText(),
         /at fetchPackage/,
