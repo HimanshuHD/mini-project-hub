@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate uploaded Nodepod apps in the actual visible, isolated preview; retain the successful instance, allow a bounded 60-second startup window for uploads, and show diagnostic checkpoints without relaxing readiness or error checks (#57).
+
 - Resolve Vite 6.4.6 + Vue plugin 5.2.4 CommonJS parseAst compatibility in Nodepod’s disposable installed package manifest for ESM projects; retain the original source, dependency versions and real build/startup checks (#57).
 
 - Accept trusted npm ZIPs without a package-lock.json, selecting npm install with a reproducibility warning; retain npm ci for valid locks and preserve original source bytes (#57).

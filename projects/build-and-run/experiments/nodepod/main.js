@@ -41,9 +41,11 @@ let manual,
 const model = createConsoleModel();
 let previewHTML = null,
   previewToken = null,
-  previewHash = "";
+  previewHash = "",
+  startupAbort = null;
 const tabs = ["preview", "terminal", "logs"];
 function selectPanel(name) {
+  if (startupAbort && name !== "workspace") return;
   document.querySelector("main").dataset.panel = name;
   for (const btn of document.querySelectorAll("[data-panel-select]"))
     btn.setAttribute("aria-pressed", String(btn.dataset.panelSelect === name));
@@ -70,6 +72,7 @@ const sourceWarning = () => {
     );
 };
 function selectTab(name, focus = false) {
+  if (startupAbort && name !== "preview") return;
   selectPanel("workspace");
   for (const tab of tabs) {
     el("tab-" + tab).setAttribute("aria-selected", String(tab === name));
@@ -125,8 +128,52 @@ window.addEventListener("message", (e) => {
   }
 });
 const isUpload = () => selected?.uploaded === true;
-const startupProbe = (html, signal) =>
-  probeFixture(html, signal, { requireMarker: !isUpload() });
+async function startupProbe(html, signal) {
+  const controller = new AbortController();
+  startupAbort = controller;
+  const combined = AbortSignal.any([signal, controller.signal]);
+  previewHTML = null;
+  previewToken = crypto.randomUUID();
+  previewHash = "";
+  el("preview-address").value = virtualAddress(selected?.id);
+  el("reload-preview").disabled = true;
+  selectTab("preview");
+  status("Checking application startup");
+  el("preview-note").textContent =
+    "Starting application in this preview. Keep this tab visible; uploaded projects have up to 60 seconds to render.";
+  controls();
+  try {
+    await probeFixture(withPreviewRoute(html, previewToken), combined, {
+      requireMarker: !isUpload(),
+      frame: el("preview"),
+      onProgress: (message) => {
+        el("preview-note").textContent = "Startup: " + message;
+        // Retain milestones and only the latest heartbeat, so a full 60s
+        // wait cannot evict the earlier build/install command diagnostics.
+        const heartbeat = message.startsWith("progress");
+        if (heartbeat)
+          records = records.filter(
+            (record) => record.stage !== "Startup heartbeat",
+          );
+        diagnostic({
+          stage: heartbeat ? "Startup heartbeat" : "Startup progress",
+          stdout: message,
+        });
+      },
+    });
+    combined.throwIfAborted();
+    // The frame that passed readiness is already the real preview. Do not
+    // initialize heavy WebGL apps twice or reset their temporary storage.
+    previewHTML = html;
+    el("reload-preview").disabled = false;
+  } catch (error) {
+    displayPreview();
+    throw error;
+  } finally {
+    if (startupAbort === controller) startupAbort = null;
+    controls();
+  }
+}
 
 let fileViewToken = 0;
 let pendingRender = 0;
@@ -393,7 +440,13 @@ function controls() {
   el("trust").disabled = locked;
   el("run").disabled = locked || !npm;
   el("fixture").disabled = locked || !fixtures.length;
-  el("stop").disabled = manualBusy ? !manual : !run;
+  el("stop").disabled = startupAbort ? false : manualBusy ? !manual : !run;
+  for (const tab of tabs)
+    el("tab-" + tab).disabled = Boolean(startupAbort && tab !== "preview");
+  for (const button of document.querySelectorAll("[data-panel-select]"))
+    button.disabled = Boolean(
+      startupAbort && button.dataset.panelSelect !== "workspace",
+    );
   el("reset").disabled = locked || (!manual && !run);
   el("send-command").disabled = locked || !npm;
   el("command").disabled = locked || !npm;
@@ -407,6 +460,7 @@ function controls() {
     button.disabled = locked || !npm;
 }
 async function stop() {
+  startupAbort?.abort(new DOMException("Startup cancelled", "AbortError"));
   closeFile();
   const old = run;
   run = null;
@@ -574,12 +628,12 @@ el("preview-build").onclick = async () => {
   try {
     const html = await artifactHTML(manual.fs);
     await startupProbe(html, new AbortController().signal);
-    displayPreview(html);
     selectTab("preview");
     el("preview-note").textContent =
       "Built artifact rendered. Preview localStorage is temporary and resets on reload; manual preview is not a full test/admission result.";
     status("Manual preview ready");
   } catch (error) {
+    if (error.name === "AbortError") return;
     status("Preview failed");
     notice("error", error.message);
     log(String(error));
@@ -660,12 +714,14 @@ async function execute() {
     const thisRun = run;
     const result = await thisRun.start();
     if (run === thisRun && result.preview?.kind === "html") {
-      displayPreview(result.preview.html);
       selectTab("preview");
       if (isUpload())
         el("preview-note").textContent =
           "Uploaded artifact rendered; startup smoke check only, not fixture readiness or Hub admission. Storage resets on reload.";
-    } else if (result.state === "failed") selectTab("logs");
+    } else if (result.state === "failed") {
+      displayPreview();
+      selectTab("logs");
+    }
   } catch (err) {
     status("failed");
     notice("error", err.message);
