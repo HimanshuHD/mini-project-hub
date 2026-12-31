@@ -1,4 +1,4 @@
-// Run against a real locally-built Vue counter fixture dist directory.
+// Run against a real locally-built Vite counter fixture dist directory.
 // CHROMIUM_PATH=/path/to/chromium node artifact.browser.mjs /path/to/fixture/dist
 import { chromium } from "playwright";
 import { createServer } from "node:http";
@@ -6,7 +6,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 if (!process.argv[2])
-  throw Error("Pass a real Vue counter build dist directory");
+  throw Error("Pass a real Vite counter build dist directory");
 const dist = resolve(process.argv[2]);
 const root = "/home/project/dist/";
 const files = {
@@ -21,7 +21,10 @@ for (const entry of await readdir(join(dist, "assets"), {
       "utf8",
     );
 const cssPath = Object.keys(files).find((p) => p.endsWith(".css"));
-assert.match(files[root + "index.html"], /\.\/assets\/[^"]+\.js/);
+assert.match(
+  files[root + "index.html"],
+  /["'](?:\.\/?|\/)?assets\/[^"']+\.js["']/,
+);
 const moduleSource = await readFile(
   new URL("./artifact.js", import.meta.url),
   "utf8",
@@ -50,12 +53,12 @@ try {
   const requests = [];
   page.on("request", (req) => requests.push(req.url()));
   await page.goto("http://127.0.0.1:" + server.address().port + "/");
-  for (const malformed of [false, true]) {
+  for (const prefix of [null, "./assets/", ".assets/", "assets/", "/assets/"]) {
     const input = { ...files };
-    if (malformed)
-      input[root + "index.html"] = input[root + "index.html"].replaceAll(
-        "./assets/",
-        ".assets/",
+    if (prefix !== null)
+      input[root + "index.html"] = input[root + "index.html"].replace(
+        /(["'])(?:\.\/?|\/)?assets\//g,
+        (_, quote) => quote + prefix,
       );
     const evidence = await page.evaluate(async (input) => {
       const { artifactHTML, probeFixture, policy } =
@@ -99,7 +102,7 @@ try {
       );
     console.log(
       "Actual Vite output rendered, counter interactive (CSS checked if present):",
-      malformed ? "Nodepod .assets paths" : "standard ./assets paths",
+      prefix ?? "original Vite output",
     );
   }
   // Missing asset must not become a blank/false passing preview.

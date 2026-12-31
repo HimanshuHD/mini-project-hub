@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Resolve Vite root-style `/assets/` JS/CSS references inside the Nodepod fixture build directory, retaining strict path confinement and startup verification (#57).
+
 - Capture actual sandbox startup diagnostics and wait for delayed fixture readiness without weakening the startup gate; report failed startup check details (#57).
 
 - Fix the Nodepod built-artifact preview for the observed malformed relative `.assets/` Vite resource references while preserving confined asset resolution and startup validation (#57).

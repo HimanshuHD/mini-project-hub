@@ -4,14 +4,15 @@ export const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 const root = "/home/project/dist/";
 // Nodepod 1.11.2 has emitted ".assets/..." for Vite's base "./".
-// Recognize only this exact missing-slash form and normal sibling paths;
-// never resolve arbitrary URLs or paths outside the built assets directory.
+// Vite also defaults to base "/" (e.g. React/TypeScript without a config).
+// Interpret exactly these four forms as local build references, not URLs.
+// Never resolve arbitrary URLs or paths outside the built assets directory.
 export function resolveArtifactPath(path, extension) {
   if (extension !== "css" && extension !== "js")
     throw Error("Unsupported artifact extension");
   if (typeof path !== "string")
     throw Error("Unsupported artifact path: " + path);
-  const normalized = path.replace(/^\.\/?assets\//, "assets/");
+  const normalized = path.replace(/^(?:\.\/?|\/)?assets\//, "assets/");
   if (
     !new RegExp("^assets/[a-zA-Z0-9_.-]+\\." + extension + "$").test(normalized)
   )
