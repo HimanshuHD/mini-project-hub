@@ -158,11 +158,12 @@ export function showArtifact(frame, html = null, hash = "") {
 
 // Runs inside the opaque-origin probe frame, before the app module executes.
 // Keep this function self-contained: its source is serialized into the preview document.
-function frameStartup(token, requireMarker) {
+function frameStartup(token, requireMarker, budgetMs) {
   const diagnostics = [];
   let fatal = false,
     loadedAt = null,
-    finished = false;
+    finished = false,
+    lastReportAt = 0;
   const started = performance.now();
   const documentURL = location.href.split("#")[0];
   // Do not dump a base64 copy of the application into diagnostic stacks.
@@ -176,7 +177,7 @@ function frameStartup(token, requireMarker) {
       "*",
     );
   }
-  send("started");
+  send("started", { visibility: document.visibilityState, elapsedMs: 0 });
   addEventListener(
     "pagehide",
     () => {
@@ -185,6 +186,7 @@ function frameStartup(token, requireMarker) {
     { once: true },
   );
   function record(kind, message, stack, isFatal = false) {
+    if (finished) return;
     if (isFatal) fatal = true;
     if (diagnostics.length >= 8) diagnostics.shift();
     diagnostics.push({
@@ -192,6 +194,7 @@ function frameStartup(token, requireMarker) {
       message: bounded(message),
       stack: bounded(stack),
     });
+    if (isFatal) send("progress", snapshot());
   }
   addEventListener(
     "error",
@@ -222,26 +225,32 @@ function frameStartup(token, requireMarker) {
     );
   });
   // Frameworks can catch an exception and log it instead of bubbling it.
+  const restoreConsole = [];
   for (const level of ["error", "warn"]) {
     const original = console[level];
-    console[level] = (...args) => {
-      record(
-        "console." + level,
-        args.map((arg) => bounded(arg?.message ?? arg)).join(" "),
-        args.find((arg) => arg?.stack)?.stack,
-      );
+    const wrapped = (...args) => {
+      if (!finished)
+        record(
+          "console." + level,
+          args.map((arg) => bounded(arg?.message ?? arg)).join(" "),
+          args.find((arg) => arg?.stack)?.stack,
+        );
       original.apply(console, args);
     };
+    console[level] = wrapped;
+    restoreConsole.push(() => {
+      if (console[level] === wrapped) console[level] = original;
+    });
   }
   addEventListener(
     "load",
     () => {
       loadedAt = performance.now();
-      send("loaded");
+      send("loaded", snapshot());
     },
     { once: true },
   );
-  function inspect() {
+  function snapshot() {
     const marker = document.querySelector('[data-testid="ready"]');
     const ready = requireMarker
       ? marker?.textContent.trim() === "Fixture ready"
@@ -251,34 +260,61 @@ function frameStartup(token, requireMarker) {
             document.body.querySelector("canvas,svg,img,video,input,button")),
         );
     const settled = loadedAt !== null && performance.now() - loadedAt >= 600;
-    const expired = performance.now() - started >= 8500;
-    if (finished || !(expired || (settled && (ready || fatal)))) return;
-    finished = true;
-    clearInterval(timer);
-    send("result", {
+    return {
       ready: Boolean(ready && settled && !fatal),
       fatal,
       marker: marker ? bounded(marker.textContent.trim()) : null,
       loaded: loadedAt !== null,
       mountChildren: document.querySelector("#app")?.childElementCount ?? null,
       diagnostics,
-    });
+      elapsedMs: Math.round(performance.now() - started),
+      visibility: document.visibilityState,
+      settled,
+    };
   }
-  const timer = setInterval(inspect, 100);
+  function inspect() {
+    if (finished) return;
+    const info = snapshot();
+    const expired = info.elapsedMs >= budgetMs;
+    if (expired || (info.settled && (info.ready || fatal))) {
+      finished = true;
+      clearInterval(timer);
+      for (const restore of restoreConsole) restore();
+      send("result", { ...info, ready: info.ready && !expired });
+      return;
+    }
+    if (info.elapsedMs - lastReportAt >= 3000) {
+      lastReportAt = info.elapsedMs;
+      send("progress", info);
+    }
+  }
+  const timer = setInterval(inspect, 250);
 }
 
-export function probeFixture(html, signal, { requireMarker = true } = {}) {
+export const startupProbeMaxMs = 65000;
+export function probeFixture(
+  html,
+  signal,
+  { requireMarker = true, frame: previewFrame, onProgress = () => {} } = {},
+) {
   return new Promise((resolve, reject) => {
-    const frame = document.createElement("iframe"),
+    const frame = previewFrame || document.createElement("iframe"),
       token = crypto.randomUUID();
+    // Reviewed fixtures retain their original tight gate. Uploaded projects
+    // can spend longer compiling shaders, decoding assets or mounting.
+    const budget = requireMarker ? 12000 : 60000;
+    const frameBudget = requireMarker ? 8500 : 55000;
     frame.setAttribute("sandbox", "allow-scripts");
-    frame.style.cssText =
-      "position:fixed;left:-200vw;top:0;width:800px;height:600px";
+    if (!previewFrame)
+      frame.style.cssText =
+        "position:fixed;left:-200vw;top:0;width:800px;height:600px";
     let bridgeStarted = false,
       bridgeLoaded = false,
       frameLoads = 0,
       loadTimer,
-      settled = false;
+      settled = false,
+      lastPhase = "not started",
+      lastEvidence = null;
     const finish = (error) => {
       if (settled) return;
       settled = true;
@@ -287,7 +323,8 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
       clearTimeout(timer);
       clearTimeout(loadTimer);
       frame.removeEventListener("load", onFrameLoad);
-      frame.remove();
+      if (!previewFrame) frame.remove();
+      else if (error) showArtifact(frame);
       error ? reject(error) : resolve();
     };
     const abort = () => finish(signal.reason || Error("Startup cancelled"));
@@ -306,6 +343,33 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
           );
       }, 1200);
     }
+    const evidence = (data) => [
+      "Document loaded: " + (data?.loaded === true),
+      "Readiness marker: " +
+        (data?.marker == null
+          ? "missing"
+          : JSON.stringify(String(data.marker).slice(0, 1500))),
+      "Mount children: " +
+        (Number.isInteger(data?.mountChildren)
+          ? data.mountChildren
+          : "unknown"),
+      "Frame visibility: " + String(data?.visibility ?? "unknown").slice(0, 40),
+      "Frame elapsed: " +
+        (Number.isFinite(data?.elapsedMs)
+          ? Math.round(data.elapsedMs) + " ms"
+          : "unknown"),
+      ...(Array.isArray(data?.diagnostics)
+        ? data.diagnostics
+            .slice(0, 8)
+            .map(
+              (d) =>
+                String(d?.kind).slice(0, 100) +
+                ": " +
+                String(d?.message).slice(0, 1500) +
+                (d?.stack ? "\n" + String(d.stack).slice(0, 1500) : ""),
+            )
+        : []),
+    ];
     const receive = (e) => {
       const data = e.data;
       if (
@@ -315,12 +379,26 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
         data.type !== "nodepod-fixture-startup"
       )
         return;
-      if (data.phase === "started") {
-        bridgeStarted = true;
-        return;
+      if (["started", "loaded", "progress", "result"].includes(data.phase)) {
+        lastPhase = data.phase;
+        lastEvidence = data;
       }
-      if (data.phase === "loaded") {
-        bridgeLoaded = true;
+      if (
+        data.phase === "started" ||
+        data.phase === "loaded" ||
+        data.phase === "progress"
+      ) {
+        if (data.phase === "started") bridgeStarted = true;
+        if (data.phase === "loaded") bridgeLoaded = true;
+        try {
+          onProgress(
+            data.phase +
+              " — " +
+              evidence(data)
+                .slice(0, data.fatal ? 13 : 5)
+                .join(" · "),
+          );
+        } catch {}
         return;
       }
       if (data.phase === "navigation") {
@@ -332,28 +410,6 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
       }
       if (data.phase !== "result") return;
       if (data.ready === true) return finish();
-      const evidence = [
-        "Document loaded: " + (data.loaded === true),
-        "Readiness marker: " +
-          (data.marker === null
-            ? "missing"
-            : JSON.stringify(String(data.marker).slice(0, 1500))),
-        "Mount children: " +
-          (Number.isInteger(data.mountChildren)
-            ? data.mountChildren
-            : "unknown"),
-        ...(Array.isArray(data.diagnostics)
-          ? data.diagnostics
-              .slice(0, 8)
-              .map(
-                (d) =>
-                  String(d?.kind).slice(0, 100) +
-                  ": " +
-                  String(d?.message).slice(0, 1500) +
-                  (d?.stack ? "\n" + String(d.stack).slice(0, 1500) : ""),
-              )
-          : []),
-      ];
       finish(
         new Error(
           data.fatal
@@ -361,7 +417,7 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
             : requireMarker
               ? "Fixture readiness marker missing or incorrect"
               : "Uploaded artifact did not render visible content",
-          { cause: new Error(evidence.join("\n")) },
+          { cause: new Error(evidence(data).join("\n")) },
         ),
       );
     };
@@ -372,9 +428,19 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
             bridgeStarted
               ? "Fixture startup timed out: diagnostic bridge started but did not finish"
               : "Fixture startup timed out: no response from sandbox diagnostic bridge",
+            {
+              cause: new Error(
+                "Last bridge phase: " +
+                  lastPhase +
+                  "\nParent visibility: " +
+                  document.visibilityState +
+                  "\n" +
+                  evidence(lastEvidence).join("\n"),
+              ),
+            },
           ),
         ),
-      12000,
+      budget,
     );
     window.addEventListener("message", receive);
     frame.addEventListener("load", onFrameLoad);
@@ -389,6 +455,8 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
       JSON.stringify(token) +
       "," +
       JSON.stringify(requireMarker) +
+      "," +
+      JSON.stringify(frameBudget) +
       ");";
     // Run after the existing CSP meta, before any application script.
     const firstScript = doc.querySelector("script");
@@ -396,7 +464,7 @@ export function probeFixture(html, signal, { requireMarker = true } = {}) {
     else doc.head.append(bridge);
     try {
       showArtifact(frame, "<!doctype html>" + doc.documentElement.outerHTML);
-      document.body.append(frame);
+      if (!previewFrame) document.body.append(frame);
     } catch (error) {
       finish(error);
     }

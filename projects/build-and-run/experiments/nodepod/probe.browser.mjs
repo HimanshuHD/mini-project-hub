@@ -68,7 +68,7 @@ try {
               window.mockBoots=(window.mockBoots||0)+1;
               let installed=false,built=false;
               return {fs:{
-                async readFile(path,encoding){if(path.endsWith('package-lock.json')&&installed)return new TextEncoder().encode(JSON.stringify({lockfileVersion:3,packages:{'':{}}}));if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "if(origin!=='null'||localStorage.getItem('preview-check')!==null)throw Error('preview storage not isolated');localStorage.setItem('preview-check','ok');document.querySelector('#app').innerHTML='<button id=route>Go</button><p></p>';document.querySelector('#route').onclick=()=>history.pushState({},'', '#/about');"+(isUpload?"document.querySelector('p').textContent='Uploaded app'":"document.querySelector('p').setAttribute('data-testid','ready');document.querySelector('p').textContent='Fixture ready'");},
+                async readFile(path,encoding){if(path.endsWith('package-lock.json')&&installed)return new TextEncoder().encode(JSON.stringify({lockfileVersion:3,packages:{'':{}}}));if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "if(origin!=='null'||localStorage.getItem('preview-check')!==null)throw Error('preview storage not isolated');localStorage.setItem('preview-check','ok');document.querySelector('#app').dataset.instance=String(Math.random());document.querySelector('#app').innerHTML='<button id=route>Go</button><p></p>';document.querySelector('#route').onclick=()=>history.pushState({},'', '#/about');"+(isUpload?"document.querySelector('p').textContent='Uploaded app'":"document.querySelector('p').setAttribute('data-testid','ready');document.querySelector('p').textContent='Fixture ready'");},
                 async readdir(path){if(path.endsWith('/src'))return ['main.js'];if(path.endsWith('/dist'))return ['index.html'];return ['src','package.json','package-lock.json',...(installed?['node_modules']:[]),...(built?['dist']:[])];},
                 async stat(path){return {isDirectory:/\\/(src|dist|node_modules)$/.test(path),isFile:/\\.(json|js|html)$/.test(path)};}
               },async spawn(cmd,args){
@@ -175,11 +175,16 @@ try {
         await pick("workspace");
         await page.locator("#tab-preview").click();
         await page.locator("#preview-build").click();
-        await page.getByText("Manual preview ready", { exact: true }).waitFor();
-        await page
+        const manualApp = page
           .frameLocator("#preview")
-          .locator('[data-testid="ready"]')
-          .waitFor();
+          .locator("#app[data-instance]");
+        await manualApp.waitFor();
+        const manualInstance = await manualApp.getAttribute("data-instance");
+        await page.getByText("Manual preview ready", { exact: true }).waitFor();
+        assert.equal(
+          await manualApp.getAttribute("data-instance"),
+          manualInstance,
+        );
         await page.locator("#tab-terminal").click();
         await page.locator("#command").press("ArrowUp");
         assert.equal(
@@ -244,6 +249,15 @@ try {
           .frameLocator("#preview")
           .getByText("Uploaded app", { exact: true })
           .waitFor();
+        const uploadApp = page
+          .frameLocator("#preview")
+          .locator("#app[data-instance]");
+        const uploadInstance = await uploadApp.getAttribute("data-instance");
+        await page.getByText("passed", { exact: true }).waitFor();
+        assert.equal(
+          await uploadApp.getAttribute("data-instance"),
+          uploadInstance,
+        );
         assert.equal(
           await page
             .frameLocator("#preview")

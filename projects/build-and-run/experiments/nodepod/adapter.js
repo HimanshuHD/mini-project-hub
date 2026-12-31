@@ -3,6 +3,7 @@ import {
   readRuntimeLock,
   reconcileVite6,
 } from "./dependencies.js";
+import { startupProbeMaxMs } from "./artifact.js";
 import { errorDetails, tail } from "./diagnostics.js";
 import { engineReporter } from "../../src/services/runtimeContract.js";
 
@@ -271,7 +272,12 @@ export function createNodepodEngine({
           deadline(artifact(pod.fs), ctx.signal, timeout, "Artifact"),
         );
         await stage("Startup probe", () =>
-          deadline(probe(html, ctx.signal), ctx.signal, 15000, "Startup"),
+          deadline(
+            probe(html, ctx.signal),
+            ctx.signal,
+            startupProbeMaxMs,
+            "Startup",
+          ),
         );
       } catch (error) {
         if (!ctx.signal.aborted)
