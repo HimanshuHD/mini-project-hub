@@ -4,7 +4,7 @@ import {
   createRunInput,
 } from "../../src/services/runtimeContract.js";
 import { createNodepodEngine } from "./adapter.js";
-import { artifactHTML, probeFixture } from "./artifact.js";
+import { artifactHTML, probeFixture, showArtifact } from "./artifact.js";
 import {
   createManualWorkspace,
   parseCommand,
@@ -274,7 +274,7 @@ async function stop() {
   const previous = manual;
   manual = null;
   manualBuild = false;
-  el("preview").srcdoc = "";
+  showArtifact(el("preview"));
   await old?.dispose();
   await previous?.dispose();
 }
@@ -363,7 +363,7 @@ async function executeManual(text) {
       command.dev
     )
       manualBuild = false;
-    el("preview").srcdoc = "";
+    showArtifact(el("preview"));
     if (command.dev)
       el("preview-note").textContent =
         "Dev command runs in Nodepod, but reduced mode cannot navigate its HTTP server. Stop the command, then build and preview the static artifact.";
@@ -414,9 +414,9 @@ el("preview-build").onclick = async () => {
   try {
     const html = await artifactHTML(manual.fs);
     await probeFixture(html, new AbortController().signal);
-    el("preview").srcdoc = html;
+    showArtifact(el("preview"), html);
     el("preview-note").textContent =
-      "Built artifact rendered. Manual preview is not a full test/admission result.";
+      "Built artifact rendered. Preview localStorage is temporary and resets on reload; manual preview is not a full test/admission result.";
     status("Manual preview ready");
   } catch (error) {
     status("Preview failed");
@@ -439,7 +439,7 @@ async function execute() {
     showTree(sourceTree(files));
     status("Preparing automatic build");
     el("preview-note").textContent =
-      "Automatic build, test and static artifact preview.";
+      "Automatic production build, test and static artifact preview. Preview localStorage is temporary and resets on reload.";
     const input = await createRunInput(files);
     const engine = createNodepodEngine({
       boot,
@@ -487,7 +487,7 @@ async function execute() {
     const thisRun = run;
     const result = await thisRun.start();
     if (run === thisRun && result.preview?.kind === "html")
-      el("preview").srcdoc = result.preview.html;
+      showArtifact(el("preview"), result.preview.html);
   } catch (err) {
     status("failed");
     log(String(err));

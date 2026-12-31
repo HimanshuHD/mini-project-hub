@@ -10,6 +10,17 @@ export const reducedOptions = Object.freeze({
   headless: true,
 });
 
+// Nodepod 1.11.2 defaults NODE_ENV to development. Scope production mode
+// to the reviewed build command, not installs, tests or the dev process.
+export function buildEnvironment(cmd, args) {
+  return cmd === "npm" &&
+    args.length === 2 &&
+    args[0] === "run" &&
+    args[1] === "build"
+    ? { NODE_ENV: "production" }
+    : undefined;
+}
+
 export function fixtureFiles(files) {
   if (!files["package.json"] || !files["package-lock.json"])
     throw Error(
@@ -125,20 +136,24 @@ export function createNodepodEngine({
       async function command(cmd, args) {
         const label = [cmd, ...args].join(" ");
         report.progress("Command", label);
+        const env = buildEnvironment(cmd, args);
+        if (env) report.progress("Build mode", "NODE_ENV=production");
         const started = performance.now();
         let result,
           failure,
           stdout = "",
           stderr = "";
         try {
-          const pending = pod.spawn(cmd, args).then((p) => {
-            if (!active || ctx.signal.aborted) {
-              p.kill();
-              throw Error("Runtime no longer active");
-            }
-            process = p;
-            return p;
-          });
+          const pending = pod
+            .spawn(cmd, args, env ? { env } : undefined)
+            .then((p) => {
+              if (!active || ctx.signal.aborted) {
+                p.kill();
+                throw Error("Runtime no longer active");
+              }
+              process = p;
+              return p;
+            });
           const p = await deadline(pending, ctx.signal, timeout, label);
           function stream(channel, chunk) {
             const text = String(chunk);
@@ -164,6 +179,7 @@ export function createNodepodEngine({
             stage: "Command",
             command: label,
             workdir: reducedOptions.workdir,
+            environment: env ? "NODE_ENV=production" : undefined,
             elapsedMs: performance.now() - started,
             exitCode: result?.exitCode ?? null,
             stdout: tail(result?.stdout),

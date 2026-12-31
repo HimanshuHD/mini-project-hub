@@ -67,7 +67,7 @@ try {
               window.mockBoots=(window.mockBoots||0)+1;
               let installed=false,built=false;
               return {fs:{
-                async readFile(path,encoding){if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "document.querySelector('#app').setAttribute('data-testid','ready');document.querySelector('#app').textContent='Fixture ready'";},
+                async readFile(path,encoding){if(!encoding)return new TextEncoder().encode('runtime file content');if(path.endsWith('index.html'))return '<!doctype html><html><head><script type="module" src="./assets/index.js"></script></head><body><main id="app"></main></body></html>';return "if(origin!=='null'||localStorage.getItem('preview-check')!==null)throw Error('preview storage not isolated');localStorage.setItem('preview-check','ok');document.querySelector('#app').setAttribute('data-testid','ready');document.querySelector('#app').textContent='Fixture ready'";},
                 async readdir(path){if(path.endsWith('/src'))return ['main.js'];if(path.endsWith('/dist'))return ['index.html'];return ['src','package.json','package-lock.json',...(installed?['node_modules']:[]),...(built?['dist']:[])];},
                 async stat(path){return {isDirectory:/\\/(src|dist|node_modules)$/.test(path),isFile:/\\.(json|js|html)$/.test(path)};}
               },async spawn(cmd,args){
@@ -230,13 +230,66 @@ try {
         r.failure()?.errorText,
       ),
     );
+    const checkEnv = process.argv.includes("--build-env-real");
+    if (checkEnv) {
+      // Test-browser-only locked fixture mutation; no dependency downloads.
+      const archive = unzipSync(
+        new Uint8Array(
+          await readFile(resolve(root, "fixtures", "Vue 3 + Vite.zip")),
+        ),
+      );
+      const manifest = JSON.parse(
+        new TextDecoder().decode(archive["package.json"]),
+      );
+      manifest.scripts.build = "node scripts/check-build-env.mjs";
+      manifest.scripts.test = "node scripts/check-test-env.mjs";
+      archive["package.json"] = strToU8(JSON.stringify(manifest));
+      archive["scripts/check-build-env.mjs"] = strToU8(
+        'if(process.env.NODE_ENV!=="production")throw Error("build mode: "+process.env.NODE_ENV);console.log("BUILD ENV="+process.env.NODE_ENV);',
+      );
+      archive["scripts/check-test-env.mjs"] = strToU8(
+        'if(process.env.NODE_ENV==="production")throw Error("build mode leaked to test");console.log("TEST ENV="+process.env.NODE_ENV);',
+      );
+      await page.route("**/fixtures/Vue%203%20%2B%20Vite.zip", (r) =>
+        r.fulfill({
+          contentType: "application/zip",
+          body: Buffer.from(zipSync(archive)),
+        }),
+      );
+    }
     await page.goto("http://127.0.0.1:" + server.address().port + prefix);
     await page.locator("#run").waitFor();
     console.log(
       "capabilities",
       await page.locator("#capabilities").innerText(),
     );
-    if (process.argv.includes("--test-real")) {
+    if (checkEnv) {
+      for (const [command, expected] of [
+        ["npm run build", /BUILD ENV=production/],
+        ["npm test", /TEST ENV=/],
+      ]) {
+        await page.locator("#send-command").click({ trial: true });
+        await page.locator("#command").fill(command);
+        await page.locator("#send-command").click();
+        await page.waitForFunction(
+          () =>
+            ["Command completed", "Command failed"].includes(
+              document.getElementById("status").textContent,
+            ),
+          {},
+          { timeout: 45000 },
+        );
+        const output = await page.locator("#log").innerText();
+        console.log(command, await page.locator("#status").innerText(), output);
+        assert.equal(
+          await page.locator("#status").innerText(),
+          "Command completed",
+        );
+        assert.match(output, expected);
+      }
+      await page.locator("#reset").click();
+      await page.getByText("Workspace reset", { exact: true }).waitFor();
+    } else if (process.argv.includes("--test-real")) {
       await page.locator("#send-command").click({ trial: true });
       async function command(text) {
         await page.locator("#command").fill(text);

@@ -92,7 +92,13 @@ test("manual commands reuse pod; dev can be stopped and subsequent scripts run",
   const records = [];
   const pod = {
     fs: {},
-    async spawn(cmd, args) {
+    async spawn(cmd, args, options) {
+      assert.deepEqual(
+        options?.env,
+        args[0] === "run" && args[1] === "build"
+          ? { NODE_ENV: "production" }
+          : undefined,
+      );
       spawned.push([cmd, ...args].join(" "));
       let resolve;
       const completion = new Promise((r) => (resolve = r));
@@ -129,6 +135,8 @@ test("manual commands reuse pod; dev can be stopped and subsequent scripts run",
   assert.equal(boots, 1);
   assert.equal(kills, 1);
   assert.equal(records.length, 3);
+  assert.equal(records[2].environment, "NODE_ENV=production");
+  assert.equal(records[0].environment, undefined);
   assert.equal(spawned.length, 3);
   await session.dispose();
   await session.dispose();

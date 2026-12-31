@@ -1,4 +1,4 @@
-import { fixtureFiles, reducedOptions } from "./adapter.js";
+import { fixtureFiles, reducedOptions, buildEnvironment } from "./adapter.js";
 import { errorDetails, tail } from "./diagnostics.js";
 
 const ROOT = reducedOptions.workdir;
@@ -264,10 +264,17 @@ export function createManualWorkspace({
       stderr = "",
       accept = true;
     notify("Command", command.label);
+    const env = buildEnvironment(command.cmd, command.args);
+    if (env) notify("Build mode", "NODE_ENV=production");
     try {
       const instance = await ensure(signal);
       const pending = Promise.resolve()
-        .then(() => instance.spawn(command.cmd, command.args, { cwd: ROOT }))
+        .then(() =>
+          instance.spawn(command.cmd, command.args, {
+            cwd: ROOT,
+            ...(env ? { env } : {}),
+          }),
+        )
         .then((p) => {
           if (!accept || disposed || signal.aborted) {
             p.kill();
@@ -336,6 +343,7 @@ export function createManualWorkspace({
         stage: "Manual command",
         command: command.label,
         workdir: ROOT,
+        environment: env ? "NODE_ENV=production" : undefined,
         elapsedMs: performance.now() - start,
         exitCode: result?.exitCode ?? null,
         error,
