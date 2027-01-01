@@ -1,12 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "build-and-run",
-  "tags": ["Required"],
+  "tags": [
+    "Required"
+  ],
   "title": "Build and Run",
   "description": "Build and preview a ZIP in your browser. Save projects locally or export the source and build.",
   "order": 0,
   "version": "1.0.0",
-  "stack": "Vue 3 + Vite + WebAssembly",
+  "stack": "Vue 3 + Vite + WebAssembly + Nodepod",
   "runtime": "vite",
   "entry": "index.html",
   "visibility": "listed",
@@ -35,12 +37,20 @@
     "src/services/checks.js",
     "src/services/compiler.js",
     "src/services/db.js",
+    "src/services/engineSelection.js",
+    "src/services/nodepod/adapter.js",
+    "src/services/nodepod/artifact.js",
+    "src/services/nodepod/boot.js",
+    "src/services/nodepod/console-model.js",
+    "src/services/nodepod/dependencies.js",
+    "src/services/nodepod/diagnostics.js",
     "src/services/projectAnalyzer.js",
     "src/services/runtimeContract.js",
     "src/stores/workspace.js",
     "src/utils/files.js",
     "src/utils/layout.js",
     "src/views/RunnerView.vue",
+    "tests/nodepod.test.js",
     "tests/runner.test.js",
     "vite.config.js"
   ]

@@ -57,7 +57,13 @@ async function preview(p) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader(
       "Content-Security-Policy",
-      "frame-ancestors " + origin + "; worker-src blob:; object-src 'none'",
+      "frame-ancestors " +
+        origin +
+        "; worker-src " +
+        (p.sample && p.catalogId === "build-and-run"
+          ? "'self' blob:"
+          : "blob:") +
+        "; object-src 'none'",
     );
     serve(output(p), req, res).catch(() => fail(res, 400, "Invalid URL"));
   });

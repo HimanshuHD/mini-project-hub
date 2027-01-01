@@ -11,7 +11,7 @@ Build and Run is the Mini Project Hub's required preview tool. It also runs as a
 1. Select **Choose ZIP** or drag a ZIP into the workspace. Include one project with an index.html entry. A wrapper folder is fine. Omit node_modules.
 2. Check the suggested project title and select **Build and test**.
 3. Follow extraction, compilation and the startup test in **Console**. The right pane shows the active operation, then the running app. On failure, read the last error and retry or choose a corrected ZIP.
-4. Use **Saved projects** to reopen a browser copy. Select **Rebuild and test** to enable Hub admission again.
+4. Use **Saved projects** to reopen a browser copy. Select **Rebuild and test** to verify again. Only the existing lightweight route can initiate Hub admission.
 
 Drag the divider or use the arrow keys, Home and End while it has focus. The console keeps at least 300 px and the preview 360 px. Double-click to restore 40/60. Below 674 px of available pane width the preview moves beneath the console.
 
@@ -21,14 +21,21 @@ Drag the divider or use the arrow keys, Home and End while it has focus. The con
 | --- | --- |
 | HTML, CSS and classic JavaScript | Inline supported local resources and launch a sandboxed preview. |
 | Supported JS or TS modules, Vue components and Pinia | Bundle with esbuild WebAssembly and the bundled Vue compiler. Use plain CSS. |
-| A package with a test script | Run the browser startup check and flag the remaining local npm test. |
-| Arbitrary npm dependencies, custom Vite plugins, native modules or a Node server | Use a compatible local environment. The browser console has no shell or npm installer. |
+| A supported single-root npm frontend with a build script | Confirm trust; Nodepod reduced mode installs dependencies, executes build and declared test, and verifies the actual visible static preview. |
+| A lightweight package with tests but no build script | Run the browser startup check and flag the remaining local npm test. |
+| Native modules, workspaces, other package managers, server or unsupported build output | Use a compatible local environment. The standalone console is not an interactive shell yet. |
 
 Limits are 50 MiB compressed, 150 MiB expanded and 5,000 entries. The importer filters hidden files, dependency folders, common key files and build outputs. Keep the original ZIP as a backup. Remove secrets before import. Project scripts can still make network requests. A startup pass only checks initial rendering and startup errors.
 
+### Nodepod in the standalone workspace (#40)
+
+The runner selects Nodepod 1.11.2 for a single HTML-entry npm project with a declared build script, subject to capability and archive validation. It asks for explicit trust on every run; use only personal/noncommercial trusted source without secrets. The provider worker and its intact MIT with Commons Clause license are shipped with the standalone app, loaded from its own deployment base. Unlocked installs use npm install and show a reproducibility warning; supplied v2/v3 npm locks use npm ci. Both skip install lifecycle scripts. Real build/test exit codes and the visible startup check are required, with no fallback that masks a failure. Stop cancels a Nodepod run. The console displays bounded command output, live progress and error diagnostics. No custom shell/dev/HMR or file-viewer redesign in this increment.
+
+Nodepod limits: 20 MiB ZIP, 1,500 selected files, 50 MiB expanded selected source and 8 MiB self-contained preview. Output must be the supported single-entry static dist shape. The sandbox has temporary document-local storage, no same-origin grant and restrictive CSP. Browser worker execution is not an untrusted-code security boundary. Nodepod previews are saved/exportable but cannot authorize Hub admission; the existing Hub form/compiler flow is unchanged. Real-world compatibility and broader licensing/security review remain open.
+
 ### Optional Nodepod feasibility lab
 
-The [separate experimental lab](https://himanshuhd.github.io/mini-project-hub/experiments/nodepod/) is deployed on Pages and uses reviewed built-in fixtures, not arbitrary uploads. It is not the default engine or an admission route. Follow [#57](https://github.com/HimanshuHD/mini-project-hub/issues/57) and the [runtime evidence](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57). From the repository checkout, install runner dependencies first, then:
+The [separate experimental lab](https://himanshuhd.github.io/mini-project-hub/experiments/nodepod/) is deployed on Pages and uses reviewed built-in fixtures and explicitly trusted ZIP uploads. It is not an admission route. Follow [#57](https://github.com/HimanshuHD/mini-project-hub/issues/57) and the [runtime evidence](RUNTIME_ARCHITECTURE.md#nodepod-reduced-mode-experiment-57). From the repository checkout, install runner dependencies first, then:
 
 ```sh
 npm --prefix projects/build-and-run/experiments/nodepod ci --ignore-scripts
@@ -43,8 +50,8 @@ In the lab, select any fixture to inspect its source tree. Choose **Build & test
 
 ## Add to Mini Hub
 
-- **From a passing preview**, select **Add to Mini Hub**. The connected Hub receives the filtered source and title for review. Standalone exports have no connected Hub.
-- **From the Hub dashboard**, select **+** to open the separate ZIP or folder form. Review the detected runtime, suggested metadata, optional JSON settings and destination folder name. Both entry points share the build and startup checks.
+- **From a passing lightweight preview**, select **Add to Mini Hub**. The connected Hub receives the filtered source and title for review. Standalone exports have no connected Hub.
+- **From the Hub dashboard**, select **+** to open the separate ZIP or folder form. Review the detected runtime, suggested metadata, optional JSON settings and destination folder name. Both lightweight entry points share the build and startup checks. Nodepod preview is not an admission result.
 
 For projects with npm tests, review the staged code in `.hub-pending/<slug>/` and run `npm run admit -- <slug>` from the Hub root. This executes trusted project code locally. A failure blocks admission. Review the resulting source before committing. Publishing is a separate Git operation. The gallery makes listed source and build ZIPs public.
 

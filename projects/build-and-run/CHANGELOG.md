@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Integrate the proven Nodepod reduced-mode engine into standalone Build and Run for explicitly trusted npm previews, including install/build/test, visible startup, Stop, progress and diagnostics; share the same core with the lab and retain the existing lightweight/admission path (#40).
+
 - Validate uploaded Nodepod apps in the actual visible, isolated preview; retain the successful instance, allow a bounded 60-second startup window for uploads, and show diagnostic checkpoints without relaxing readiness or error checks (#57).
 
 - Resolve Vite 6.4.6 + Vue plugin 5.2.4 CommonJS parseAst compatibility in Nodepod’s disposable installed package manifest for ESM projects; retain the original source, dependency versions and real build/startup checks (#57).

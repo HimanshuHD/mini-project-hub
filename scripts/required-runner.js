@@ -6,13 +6,18 @@ import { unzipSync } from "fflate";
 
 function runNpm(args, cwd) {
   const npm = process.env.npm_execpath;
-  if (!npm) throw Error("Run the Pages build using npm run build:pages.");
+  if (!npm && process.platform === "win32")
+    throw Error("On Windows, start the Hub using npm run dev or npm start.");
   return new Promise((done, reject) => {
-    const child = spawn(process.execPath, [npm, ...args], {
-      cwd,
-      stdio: "inherit",
-      timeout: 300000,
-    });
+    const child = spawn(
+      npm ? process.execPath : "npm",
+      npm ? [npm, ...args] : args,
+      {
+        cwd,
+        stdio: "inherit",
+        timeout: 300000,
+      },
+    );
     child.once("error", reject);
     child.once("close", (code, signal) => {
       if (code === 0) done();

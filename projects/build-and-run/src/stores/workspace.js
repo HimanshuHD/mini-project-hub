@@ -15,7 +15,12 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     detail = ref(""),
     failure = ref(""),
     loading = ref(false),
-    generation = ref(0);
+    generation = ref(0),
+    engine = ref(""),
+    nodepodFrame = ref(false),
+    startupVisible = ref(false),
+    canStop = ref(false),
+    activity = ref(null);
   const working = computed(() => busy.value || loading.value);
   return {
     entry,
@@ -31,6 +36,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     failure,
     loading,
     generation,
+    engine,
+    nodepodFrame,
+    startupVisible,
+    canStop,
+    activity,
     working,
   };
 });

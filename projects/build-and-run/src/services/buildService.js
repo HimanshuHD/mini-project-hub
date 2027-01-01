@@ -21,6 +21,7 @@ export async function buildAndTest(
   );
   let failed = false;
   try {
+    options.onRun?.(run);
     const result = await run.start();
     if (result.state !== "passed" && result.state !== "staged")
       throw Error(result.error || "Execution failed");

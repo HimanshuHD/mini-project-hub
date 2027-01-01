@@ -13,6 +13,7 @@ import {
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { discover } from "./catalog.js";
+import { buildRequiredRunner } from "../scripts/required-runner.js";
 
 const run = promisify(execFile);
 const store = process.env.HUB_DATA || join(homedir(), ".mini-project-hub");
@@ -47,24 +48,40 @@ async function compile(p) {
   const work = await mkdtemp(join(tmpdir(), "hub-"));
   const dest = join(folder(p.id), version);
   try {
-    const { stdout, stderr } = await run(
-      process.execPath,
-      ["--max-old-space-size=768", "server/compile.js", source(p), work, dest],
-      {
-        timeout: 90000,
-        maxBuffer: 1024 ** 2,
-        env: {
-          PATH: process.env.PATH,
-          SystemRoot: process.env.SystemRoot,
-          TEMP: work,
-          TMP: work,
-          NO_COLOR: "1",
-          NODE_ENV: "production",
+    if (p.sample && p.catalogId === "build-and-run") {
+      // Only build the reviewed repository archive with its own npm scripts.
+      // API uploads never enter this branch, even if their manifest claims this ID.
+      const [reviewed] = await discover(undefined, { only: "build-and-run" });
+      if (!reviewed || reviewed.meta.id !== "build-and-run")
+        throw Error("Reviewed Required runner source unavailable");
+      await buildRequiredRunner(reviewed.zip, dest);
+      p.log = "Independent Required runner install, tests and build passed.";
+    } else {
+      const { stdout, stderr } = await run(
+        process.execPath,
+        [
+          "--max-old-space-size=768",
+          "server/compile.js",
+          source(p),
+          work,
+          dest,
+        ],
+        {
+          timeout: 90000,
+          maxBuffer: 1024 ** 2,
+          env: {
+            PATH: process.env.PATH,
+            SystemRoot: process.env.SystemRoot,
+            TEMP: work,
+            TMP: work,
+            NO_COLOR: "1",
+            NODE_ENV: "production",
+          },
         },
-      },
-    );
-    p.log = (stdout + "\n" + stderr).trim();
-    if (!p.catalogId) p.stack = stdout.match(/Stack: (.+)/)?.[1] || "HTML";
+      );
+      p.log = (stdout + "\n" + stderr).trim();
+      if (!p.catalogId) p.stack = stdout.match(/Stack: (.+)/)?.[1] || "HTML";
+    }
     p.version = version;
     p.status = "Ready";
   } catch (e) {
