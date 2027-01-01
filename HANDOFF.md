@@ -18,6 +18,10 @@ The first #49 implementation slice introduces a separate Vue app root, view, foc
 
 User confirmed the PR #68 lab fix on Pages. #40 integrates Nodepod 1.11.2 into the existing standalone Build and Run workspace (trusted personal/noncommercial npm preview only; no Hub admission expansion). Shared adapter/artifact/dependency/console/diagnostic modules live under src/services/nodepod; lab wrappers re-export them. Actual storyboard ZIP passed in local embedded browser with same visible frame, app ready flag and canvas. The Pages/live Windows recheck remains pending; #33–34 license/resource decisions, #41 dev, #43 admission and #49 on-demand launch migration remain open. Later increment: file explorer/viewer, Preview/Terminal/Logs tabs, manual commands. See [runtime architecture](projects/build-and-run/RUNTIME_ARCHITECTURE.md#standalone-nodepod-integration-40--31-dec-2026).
 
+## Source inspection increment · 1 Jan 2027
+
+#36 adds Files/Console switching in the current left pane, ZIP/saved-copy source browsing before execution, lazy CodeMirror language highlighting and advisory syntax/whitespace diagnostics, reversible Prettier view formatting, bounded safe reads and independent scrolling. No source mutations, uploaded lint config execution, provider retention or admission changes. Next: runtime file/session lifecycle and the Preview/Terminal/Logs redesign after live verification.
+
 ## Snapshot · 30 Dec 2026
 
 - **On main** — PR #7 added the issue-first workflow, #2 added Build and Run and #8 added catalog discovery.

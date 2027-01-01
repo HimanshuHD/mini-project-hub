@@ -16,6 +16,7 @@ The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-h
 | --- | --- |
 | Frontend | Vue 3.5.48, Composition API and JavaScript, independent App.vue entry and focused view/components |
 | State | Pinia 3.0.4 workspace store; DOM lifecycle in Vue composables |
+| Source inspection | CodeMirror 6 and Lezer language grammars; lazy Prettier 3.10.3 format-only view |
 | Toolchain | Vite 7.3.8 and Vue plugin 6.1.2; relative base `./` |
 | Styling and icons | CSS, Lucide Vue |
 | Uploaded frontend compilation | esbuild-wasm 0.28.2, Vue SFC compiler 3.5.48, bundled Pinia 3.0.4 |

@@ -31,6 +31,9 @@ for (const entry of [
   "src/services/nodepod/boot.js",
   "src/services/nodepod/adapter.js",
   "tests/nodepod.test.js",
+  "src/components/ReadOnlyCodeViewer.vue",
+  "src/services/sourceExplorer.js",
+  "tests/sourceExplorer.test.js",
   "tests/runner.test.js",
 ])
   assert.ok(sourceFiles[entry], entry);
@@ -64,6 +67,10 @@ assert.ok(license, "Nodepod license missing");
 assert.match(
   Buffer.from(built[license]).toString(),
   /Commons Clause License Condition/,
+);
+assert.ok(
+  paths.some((path) => /ReadOnlyCodeViewer-.*\.js$/.test(path)),
+  "Lazy viewer chunk missing",
 );
 for (const name of [...Object.keys(sourceFiles), ...paths])
   assert.ok(!name.split("/").includes("node_modules"), name);

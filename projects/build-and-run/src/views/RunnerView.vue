@@ -1,11 +1,21 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
+import {
+  ref,
+  computed,
+  onMounted,
+  onUnmounted,
+  nextTick,
+  defineAsyncComponent,
+  h,
+} from "vue";
 import { storeToRefs } from "pinia";
-import { GripVertical } from "lucide-vue-next";
+import { GripVertical, FolderTree, Terminal, FileCode2 } from "lucide-vue-next";
 import WorkspaceToolbar from "../components/WorkspaceToolbar.vue";
 import ConsolePane from "../components/ConsolePane.vue";
 import PreviewPane from "../components/PreviewPane.vue";
 import WorkspaceFooter from "../components/WorkspaceFooter.vue";
+import FileExplorer from "../components/FileExplorer.vue";
+import { useSourceInspection } from "../composables/useSourceInspection.js";
 import { useWorkspaceStore } from "../stores/workspace.js";
 import { useSplitPane } from "../composables/useSplitPane.js";
 import { useHubBridge } from "../composables/useHubBridge.js";
@@ -24,6 +34,24 @@ import {
 import { createConsoleModel } from "../services/nodepod/console-model.js";
 import { formatDiagnostic } from "../services/nodepod/diagnostics.js";
 import { bootNodepod, licenseUrl } from "../services/nodepod/boot.js";
+const ReadOnlyCodeViewer = defineAsyncComponent({
+  loader: () => import("../components/ReadOnlyCodeViewer.vue"),
+  loadingComponent: () =>
+    h(
+      "section",
+      { class: "file-placeholder", role: "status" },
+      "Loading code viewer…",
+    ),
+  errorComponent: () =>
+    h(
+      "section",
+      { class: "file-placeholder", role: "alert" },
+      "Code viewer could not load. Reload the workspace to retry.",
+    ),
+  suspensible: false,
+  delay: 100,
+  timeout: 20000,
+});
 
 const {
   entry,
@@ -47,6 +75,18 @@ const {
   activity,
 } = storeToRefs(useWorkspaceStore());
 const { container, ratio, dragging, layout, move, key } = useSplitPane();
+const {
+  files: sourceFiles,
+  tree: fileTree,
+  selected: selectedFile,
+  loading: sourceLoading,
+  error: sourceError,
+  tab: workbenchTab,
+  document: sourceDocument,
+  inspect: inspectSource,
+  clear: clearSource,
+  setFiles: setSourceFiles,
+} = useSourceInspection();
 const toolbar = ref(),
   consolePane = ref(),
   previewPane = ref();
@@ -152,6 +192,7 @@ function select(f) {
   file.value = f;
   name.value = f.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
   log("Selected ZIP", f.name);
+  inspectSource(f);
 }
 function preview() {
   loading.value = true;
@@ -173,6 +214,8 @@ async function restore(id) {
   file.value = null;
   entry.value = items.value.find((p) => p.id === id) || null;
   name.value = entry.value?.name || "";
+  if (entry.value) inspectSource(entry.value.source);
+  else clearSource();
   if (entry.value) {
     log(
       "Saved copy",
@@ -273,6 +316,7 @@ async function run() {
   const input = entry.value?.source || file.value;
   reset();
   busy.value = true;
+  workbenchTab.value = "console";
   try {
     progress("Read ZIP", input?.name || name.value);
     await paint();
@@ -286,6 +330,15 @@ async function run() {
     progress("Extract files", "Checking paths and archive limits");
     await paint();
     const files = unpack(bytes);
+    // Inspection is independent of execution; use the fresh normalized map
+    // if the asynchronous read has not completed yet.
+    if (!sourceFiles.value) {
+      try {
+        setSourceFiles(files);
+      } catch (e) {
+        sourceError.value = e.message || String(e);
+      }
+    }
     log("Archive ready", Object.keys(files).length + " files", "ok");
     engine.value = selectStandaloneEngine(files, bytes.length);
     let adapter;
@@ -434,14 +487,55 @@ async function remove() {
     <div
       ref="container"
       class="panes"
-      :class="{ dragging, stacked: !layout }"
+      :class="{
+        dragging,
+        stacked: !layout,
+        'viewing-files': workbenchTab === 'files',
+      }"
       :style="
         layout
           ? { gridTemplateColumns: layout.left + 'px 14px minmax(360px,1fr)' }
           : {}
       "
     >
-      <ConsolePane ref="consolePane" />
+      <div class="source-workbench">
+        <nav class="workbench-switch" aria-label="Workspace panel">
+          <button
+            :aria-pressed="workbenchTab === 'files'"
+            @click="workbenchTab = 'files'"
+          >
+            <FolderTree /> Files
+          </button>
+          <button
+            :aria-pressed="workbenchTab === 'console'"
+            @click="workbenchTab = 'console'"
+          >
+            <Terminal /> Console<span
+              v-if="working"
+              class="running-dot"
+              aria-label="Running"
+            ></span>
+          </button>
+        </nav>
+        <ConsolePane ref="consolePane" v-show="workbenchTab === 'console'" />
+        <div class="source-panes" v-show="workbenchTab === 'files'">
+          <FileExplorer
+            :tree="fileTree"
+            :selected="selectedFile"
+            :loading="sourceLoading"
+            :error="sourceError"
+            @select="selectedFile = $event"
+          />
+          <ReadOnlyCodeViewer
+            v-if="sourceDocument"
+            :document="sourceDocument"
+          />
+          <section v-else class="file-placeholder" aria-label="File viewer">
+            <FileCode2 /><strong>No file selected</strong
+            ><span>Choose a file from the explorer.</span>
+          </section>
+        </div>
+      </div>
       <div
         v-if="layout"
         class="divider"
