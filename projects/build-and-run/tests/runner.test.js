@@ -142,6 +142,7 @@ test("preview forwards output without modifying the downloadable build", () => {
   const messages = [];
   const context = {
     console: { log() {}, warn() {}, error() {}, info() {} },
+    location: { href: "data:text/html,opaque-app" },
     setInterval() {},
     addEventListener() {},
     parent: { postMessage: (m) => messages.push(m) },
@@ -152,6 +153,10 @@ test("preview forwards output without modifying the downloadable build", () => {
   );
   context.console.log("App ready", 42);
   assert.equal(messages[0].message, "App ready 42");
+  context.console.error({
+    stack: "Error: crash at data:text/html,opaque-app:3",
+  });
+  assert.equal(messages[1].message, "Error: crash at preview-document:3");
   assert.equal(html.includes("runner:console"), false);
 });
 

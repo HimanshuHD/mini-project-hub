@@ -26,7 +26,7 @@ The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-h
 | Browser npm preview | Nodepod 1.11.2, reduced mode; opt-in trusted noncommercial static artifacts |
 | Future execution providers | WebContainers and opted-in local Node; general provider approval remains #33–34 |
 
-Exact dependencies live in the runner's [package.json](package.json) and [lockfile](package-lock.json). The existing Pinia dependency now manages workspace state. The independent runner remains a single view. Nodepod extends execution without a file/terminal/log workspace redesign.
+Exact dependencies live in the runner's [package.json](package.json) and [lockfile](package-lock.json). The existing Pinia dependency now manages workspace state. The independent runner remains a single view. Nodepod extends execution independently of the source and tabbed preview workspace. #71 adds the browser-style preview and preview-only focus/fullscreen without changing engine or admission contracts.
 
 The Pages builder now executes the runner as an independent package from the same reviewed source archive that is delivered for download.
 

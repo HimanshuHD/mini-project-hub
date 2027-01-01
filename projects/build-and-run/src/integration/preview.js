@@ -4,13 +4,25 @@ export function relay() {
   setInterval(() => {
     count = 0;
   }, 1000);
+  const documentURL = location.href.split("#")[0];
+  const bounded = (value, limit) => {
+    try {
+      let text = String(value);
+      // Opaque data URLs can contain the entire built application.
+      if (documentURL.startsWith("data:"))
+        text = text.replaceAll(documentURL, "preview-document");
+      return text.slice(0, limit);
+    } catch {
+      return "[value]";
+    }
+  };
   const send = (level, values) => {
     if (++count > 80) return;
     const message = values
       .slice(0, 12)
       .map((value) => {
         try {
-          return String(value).slice(0, 500);
+          return bounded(value?.stack || value, value?.stack ? 1500 : 500);
         } catch {
           return "[value]";
         }
@@ -27,7 +39,10 @@ export function relay() {
   }
   addEventListener(
     "error",
-    (event) => send("error", [event.message || "Resource failed to load"]),
+    (event) =>
+      send("error", [
+        event.error?.stack || event.message || "Resource failed to load",
+      ]),
     true,
   );
   addEventListener("unhandledrejection", (event) =>

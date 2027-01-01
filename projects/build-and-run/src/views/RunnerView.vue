@@ -9,9 +9,12 @@ import {
   h,
 } from "vue";
 import { storeToRefs } from "pinia";
-import { GripVertical, FolderTree, Terminal, FileCode2 } from "lucide-vue-next";
+import { GripVertical, FileCode2 } from "lucide-vue-next";
 import WorkspaceToolbar from "../components/WorkspaceToolbar.vue";
 import ConsolePane from "../components/ConsolePane.vue";
+import OutputTabs from "../components/OutputTabs.vue";
+import RuntimeLogs from "../components/RuntimeLogs.vue";
+import { isDiagnostic, isTerminal } from "../utils/outputWorkspace.js";
 import PreviewPane from "../components/PreviewPane.vue";
 import WorkspaceFooter from "../components/WorkspaceFooter.vue";
 import FileExplorer from "../components/FileExplorer.vue";
@@ -81,7 +84,6 @@ const {
   selected: selectedFile,
   loading: sourceLoading,
   error: sourceError,
-  tab: workbenchTab,
   document: sourceDocument,
   inspect: inspectSource,
   clear: clearSource,
@@ -89,7 +91,13 @@ const {
 } = useSourceInspection();
 const toolbar = ref(),
   consolePane = ref(),
+  logsPane = ref(),
   previewPane = ref();
+const outputTab = ref("preview"),
+  focused = ref(false);
+const terminalLines = computed(() => lines.value.filter(isTerminal));
+const diagnosticLines = computed(() => lines.value.filter(isDiagnostic));
+let lineId = 0;
 let previewTimer, start, activeRun, commandLine;
 let stopped = false,
   destroyed = false;
@@ -132,18 +140,20 @@ const slug = computed(() => {
     return "";
   }
 });
-function log(title, message = "", kind = "info") {
-  const el = consolePane.value?.element;
-  const follow = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 36;
+function log(title, message = "", kind = "info", channel = "terminal") {
+  const panels = [consolePane.value?.element, logsPane.value?.element];
+  const follows = panels.map(
+    (el) => !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 36,
+  );
   const stamp = ((performance.now() - start) / 1000).toFixed(2);
-  lines.value.push({ title, message, kind, stamp });
+  lines.value.push({ id: ++lineId, title, message, kind, stamp, channel });
   if (lines.value.length > 600) lines.value.splice(0, 100);
   const line = lines.value.at(-1);
-  if (follow)
-    nextTick(() => {
-      const el = consolePane.value?.element;
-      if (el) el.scrollTop = el.scrollHeight;
+  nextTick(() => {
+    [consolePane.value?.element, logsPane.value?.element].forEach((el, i) => {
+      if (el && follows[i]) el.scrollTop = el.scrollHeight;
     });
+  });
   return line;
 }
 function progress(title, message) {
@@ -159,6 +169,11 @@ function fail(e) {
   nodepodFrame.value = false;
   startupVisible.value = false;
   log(phase.value + " failed", failure.value, "error");
+  const stack = [e.stack, e.cause?.stack || e.cause?.message]
+    .filter(Boolean)
+    .join("\nCaused by: ");
+  if (stack)
+    log("Failure details", stack.slice(0, 12000), "error", "diagnostic");
 }
 function reset() {
   clearTimeout(previewTimer);
@@ -177,6 +192,7 @@ function reset() {
   commandLine = null;
   stopped = false;
   generation.value++;
+  outputTab.value = "preview";
 }
 async function refresh() {
   items.value = (await library("getAll")).sort((a, b) => b.created - a.created);
@@ -201,6 +217,26 @@ function preview() {
     () => fail(Error("The preview did not load within 20 seconds.")),
     20000,
   );
+}
+function reloadPreview() {
+  const frame = previewPane.value?.frame;
+  if (!entry.value || working.value || failure.value || !frame) return;
+  loading.value = true;
+  progress(
+    "Reload preview",
+    "Opening the existing build without running commands",
+  );
+  previewTimer = setTimeout(
+    () => fail(Error("The preview did not reload within 20 seconds.")),
+    20000,
+  );
+  try {
+    if (entry.value.engine === "nodepod")
+      showArtifact(frame, instrumentArtifact(entry.value.html));
+    else frame.srcdoc = previewHtml.value;
+  } catch (error) {
+    fail(error);
+  }
 }
 function loaded() {
   if (!loading.value) return;
@@ -302,7 +338,7 @@ async function probeVisible(html, signal) {
     onProgress(message) {
       if (destroyed || stopped) return;
       detail.value = message;
-      log("Startup checkpoint", message);
+      log("Startup checkpoint", message, "info", "diagnostic");
     },
   });
 }
@@ -316,7 +352,6 @@ async function run() {
   const input = entry.value?.source || file.value;
   reset();
   busy.value = true;
-  workbenchTab.value = "console";
   try {
     progress("Read ZIP", input?.name || name.value);
     await paint();
@@ -360,7 +395,7 @@ async function run() {
         onDiagnostic(record) {
           if (destroyed || stopped) return;
           if (record.error)
-            log("Diagnostic", formatDiagnostic(record), "error");
+            log("Diagnostic", formatDiagnostic(record), "error", "diagnostic");
         },
       });
       log("Execution engine", "Nodepod 1.11.2 · reduced mode · preview only");
@@ -440,7 +475,11 @@ async function remove() {
 }
 </script>
 <template>
-  <main @dragover.prevent @drop.prevent="select($event.dataTransfer.files[0])">
+  <main
+    :class="{ 'preview-focus': focused }"
+    @dragover.prevent
+    @drop.prevent="!focused && select($event.dataTransfer.files[0])"
+  >
     <dialog
       ref="consentDialog"
       class="nodepod-consent"
@@ -471,6 +510,7 @@ async function remove() {
     </dialog>
     <WorkspaceToolbar
       ref="toolbar"
+      :inert="focused"
       @restore="restore"
       @select="select"
       @run="run"
@@ -479,6 +519,7 @@ async function remove() {
     <a
       v-if="engine === 'nodepod'"
       :href="licenseUrl"
+      :inert="focused"
       class="license-link"
       target="_blank"
       rel="noopener"
@@ -490,7 +531,6 @@ async function remove() {
       :class="{
         dragging,
         stacked: !layout,
-        'viewing-files': workbenchTab === 'files',
       }"
       :style="
         layout
@@ -498,27 +538,8 @@ async function remove() {
           : {}
       "
     >
-      <div class="source-workbench">
-        <nav class="workbench-switch" aria-label="Workspace panel">
-          <button
-            :aria-pressed="workbenchTab === 'files'"
-            @click="workbenchTab = 'files'"
-          >
-            <FolderTree /> Files
-          </button>
-          <button
-            :aria-pressed="workbenchTab === 'console'"
-            @click="workbenchTab = 'console'"
-          >
-            <Terminal /> Console<span
-              v-if="working"
-              class="running-dot"
-              aria-label="Running"
-            ></span>
-          </button>
-        </nav>
-        <ConsolePane ref="consolePane" v-show="workbenchTab === 'console'" />
-        <div class="source-panes" v-show="workbenchTab === 'files'">
+      <div class="source-workbench" :inert="focused">
+        <div class="source-panes">
           <FileExplorer
             :tree="fileTree"
             :selected="selectedFile"
@@ -540,14 +561,15 @@ async function remove() {
         v-if="layout"
         class="divider"
         role="separator"
-        aria-label="Resize console"
+        aria-label="Resize source and output"
+        :inert="focused"
         tabindex="0"
         aria-orientation="vertical"
         :aria-valuenow="layout.left"
         :aria-valuemin="leftMin"
         :aria-valuemax="layout.max"
         @keydown="key"
-        @dblclick="ratio = 0.4"
+        @dblclick="ratio = 0.45"
         @pointerdown.prevent="
           dragging = true;
           $event.currentTarget.setPointerCapture($event.pointerId);
@@ -559,15 +581,61 @@ async function remove() {
       >
         <GripVertical />
       </div>
-      <PreviewPane
-        ref="previewPane"
-        :preview-html="previewHtml"
-        @loaded="loaded"
-        @retry="run"
-        @browse="toolbar?.choose()"
-      />
+      <div class="output-workbench">
+        <OutputTabs
+          v-model="outputTab"
+          :working="working"
+          :diagnostic-count="diagnosticLines.length"
+          :inert="focused"
+        />
+        <div class="output-panels">
+          <div
+            id="output-preview"
+            class="output-panel"
+            role="tabpanel"
+            aria-labelledby="output-tab-preview"
+            :class="{ 'output-inactive': outputTab !== 'preview' }"
+            :inert="outputTab !== 'preview'"
+            :aria-hidden="outputTab !== 'preview'"
+          >
+            <PreviewPane
+              ref="previewPane"
+              v-model:focused="focused"
+              :preview-html="previewHtml"
+              @loaded="loaded"
+              @reload="reloadPreview"
+              @retry="run"
+              @browse="toolbar?.choose()"
+              @logs="outputTab = 'logs'"
+            />
+          </div>
+          <div
+            id="output-terminal"
+            class="output-panel"
+            role="tabpanel"
+            aria-labelledby="output-tab-terminal"
+            :class="{ 'output-inactive': outputTab !== 'terminal' }"
+            :inert="focused || outputTab !== 'terminal'"
+            :aria-hidden="focused || outputTab !== 'terminal'"
+          >
+            <ConsolePane ref="consolePane" :lines="terminalLines" />
+          </div>
+          <div
+            id="output-logs"
+            class="output-panel"
+            role="tabpanel"
+            aria-labelledby="output-tab-logs"
+            :class="{ 'output-inactive': outputTab !== 'logs' }"
+            :inert="focused || outputTab !== 'logs'"
+            :aria-hidden="focused || outputTab !== 'logs'"
+          >
+            <RuntimeLogs ref="logsPane" :lines="diagnosticLines" />
+          </div>
+        </div>
+      </div>
     </div>
     <WorkspaceFooter
+      :inert="focused"
       :connected="!!hub"
       @add="addToHub"
       @download="download"

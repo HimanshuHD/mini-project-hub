@@ -192,6 +192,7 @@ async function act(action, p) {
       @load="connectRunner"
       :src="selected.url"
       sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
+      :allowfullscreen="isRunner(selected)"
       title="Interactive preview"
     ></iframe>
     <p v-else-if="!error && !runnerFailure" role="status">

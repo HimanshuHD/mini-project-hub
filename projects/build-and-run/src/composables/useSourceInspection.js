@@ -7,8 +7,7 @@ export function useSourceInspection() {
     tree = shallowRef([]),
     selected = ref(""),
     loading = ref(false),
-    error = ref(""),
-    tab = ref("console");
+    error = ref("");
   let epoch = 0;
   function clear() {
     epoch++;
@@ -17,7 +16,6 @@ export function useSourceInspection() {
     selected.value = "";
     loading.value = false;
     error.value = "";
-    tab.value = "console";
   }
   function setFiles(next) {
     // Do not publish a partly constructed tree on a malformed source path.
@@ -34,7 +32,6 @@ export function useSourceInspection() {
     clear();
     if (!input) return;
     const key = epoch;
-    tab.value = "files";
     loading.value = true;
     try {
       if (input.size > 50 * 1024 ** 2) throw Error("Choose a ZIP up to 50 MB.");
@@ -66,7 +63,6 @@ export function useSourceInspection() {
     selected,
     loading,
     error,
-    tab,
     document,
     clear,
     inspect,

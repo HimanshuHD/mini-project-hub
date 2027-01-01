@@ -104,8 +104,10 @@ try {
     assert.equal(await frame.evaluate(() => window.mockBoots || 0), 0);
     await runner.getByRole("button", { name: "Retry", exact: true }).click();
     await runner.getByRole("button", { name: "Trust and run" }).click();
+    await runner.getByRole("tab", { name: /Terminal/ }).click();
     await runner.getByRole("progressbar").waitFor();
     await runner.getByRole("button", { name: "Stop", exact: true }).click();
+    await runner.getByRole("tab", { name: "Preview", exact: true }).click();
     await runner
       .locator(".preview .bar small")
       .filter({ hasText: /^Failed$/ })
@@ -113,6 +115,14 @@ try {
     assert.equal(await frame.evaluate(() => window.mockTeardowns), 1);
     await runner.getByRole("button", { name: "Retry", exact: true }).click();
     await runner.getByRole("button", { name: "Trust and run" }).click();
+    await runner.getByRole("tab", { name: /Terminal/ }).click();
+    await runner.getByRole("progressbar").waitFor();
+    // Keep the output tab selected through startup, while the frame retains dimensions.
+    await runner
+      .locator(".preview .bar small")
+      .filter({ hasText: /^Passed$/ })
+      .waitFor({ state: "attached" });
+    await runner.getByRole("tab", { name: "Preview", exact: true }).click();
     await runner
       .locator(".preview .bar small")
       .filter({ hasText: /^Passed$/ })
@@ -128,6 +138,33 @@ try {
     assert.equal(await frame.evaluate(() => window.mockTeardowns), 2);
     assert.equal(
       await runner
+        .getByRole("textbox", { name: "Virtual preview address" })
+        .inputValue(),
+      "nodepod-app://mock-npm/",
+    );
+    await runner.getByRole("tab", { name: /Logs/ }).click();
+    await runner
+      .getByText("Startup checkpoint", { exact: true })
+      .first()
+      .waitFor();
+    await runner.getByRole("tab", { name: "Preview", exact: true }).click();
+    await runner
+      .getByRole("button", { name: "Focus preview", exact: true })
+      .click();
+    assert.equal(await app.getAttribute("data-instance"), instance);
+    await runner.getByRole("button", { name: "Exit preview focus" }).click();
+    assert.equal(await app.getAttribute("data-instance"), instance);
+    await runner.getByRole("button", { name: "Reload preview" }).click();
+    await runner
+      .locator(".preview .bar small")
+      .filter({ hasText: /^Passed$/ })
+      .waitFor();
+    await app.waitFor();
+    assert.notEqual(await app.getAttribute("data-instance"), instance);
+    assert.equal(await frame.evaluate(() => window.mockBoots), 2);
+
+    assert.equal(
+      await runner
         .getByRole("button", { name: "Add to Mini Hub" })
         .isDisabled(),
       true,
@@ -136,19 +173,17 @@ try {
       await runner.getByRole("button", { name: "Build ZIP" }).isEnabled(),
       true,
     );
-    await runner
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "plain.zip",
-        mimeType: "application/zip",
-        buffer: Buffer.from(
-          zipSync({
-            "index.html": strToU8(
-              "<html><head></head><body>Plain preview</body></html>",
-            ),
-          }),
-        ),
-      });
+    await runner.locator("input[type=file]").setInputFiles({
+      name: "plain.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(
+        zipSync({
+          "index.html": strToU8(
+            "<html><head></head><body>Plain preview</body></html>",
+          ),
+        }),
+      ),
+    });
     await runner
       .getByRole("button", { name: "Build and test", exact: true })
       .click();

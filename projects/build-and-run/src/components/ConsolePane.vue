@@ -4,15 +4,15 @@ import { storeToRefs } from "pinia";
 import { Terminal } from "lucide-vue-next";
 import { useWorkspaceStore } from "../stores/workspace.js";
 
-const { lines, passed, staged, engine, activity } =
-  storeToRefs(useWorkspaceStore());
+defineProps({ lines: { type: Array, required: true } });
+const { passed, staged, engine, activity } = storeToRefs(useWorkspaceStore());
 const logbox = ref();
 defineExpose({ element: logbox });
 </script>
 <template>
   <section class="console">
     <div class="bar">
-      <Terminal />Console<small>{{
+      <Terminal />Terminal<small>{{
         engine === "nodepod" ? "Nodepod 1.11.2 · reduced" : "Browser runtime"
       }}</small>
     </div>
@@ -31,7 +31,7 @@ defineExpose({ element: logbox });
         </p>
         <p>Trusted projects only · 50 MB limit</p>
       </div>
-      <div v-for="(line, i) in lines" :key="i" :class="['line', line.kind]">
+      <div v-for="line in lines" :key="line.id" :class="['line', line.kind]">
         <time>{{ line.stamp }}s</time>
         <div>
           <strong>{{ line.title }}</strong>
