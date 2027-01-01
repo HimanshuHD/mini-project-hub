@@ -4,7 +4,7 @@ import { leftMin, split } from "../utils/layout.js";
 export function useSplitPane() {
   const container = ref(),
     width = ref(0),
-    ratio = ref(0.4),
+    ratio = ref(0.45),
     dragging = ref(false);
   const layout = computed(() => split(width.value, ratio.value));
   let observer;

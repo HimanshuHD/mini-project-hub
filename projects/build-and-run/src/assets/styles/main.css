@@ -349,37 +349,11 @@ iframe {
   gap: 6px;
   container-type: inline-size;
 }
-.workbench-switch {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px;
-  background: #171b20;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  flex: none;
-}
-.workbench-switch button {
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  border-radius: 6px;
-  font-size: 12px;
-}
-.workbench-switch button[aria-pressed="true"] {
-  background: #28382c;
-  color: var(--green);
-  border-color: #3b5441;
-}
 .running-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--green);
-}
-.source-workbench > .console {
-  flex: 1;
 }
 .source-panes {
   min-width: 0;
@@ -607,10 +581,160 @@ iframe {
     grid-template-rows: minmax(92px, 30%) minmax(0, 1fr);
   }
 }
+/* Increment 3+4: stable source workspace and output tabs. Inactive panels
+   remain laid out so the visible-iframe startup probe keeps real dimensions. */
+.output-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+}
+.output-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 3px;
+  background: #171b20;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.output-tabs button {
+  padding: 7px 10px;
+  font-size: 12px;
+  gap: 6px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.output-tabs button[aria-selected="true"] {
+  background: #28382c;
+  color: var(--green);
+  border-color: #3b5441;
+}
+.diagnostic-count {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: #38312b;
+  color: #ffce79;
+}
+.output-panels {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.output-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.output-panel > section {
+  flex: 1;
+}
+.output-inactive {
+  opacity: 0;
+  pointer-events: none;
+}
+.browser-toolbar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  padding: 7px 9px;
+  background: #181c20;
+  border-bottom: 1px solid var(--line);
+}
+.browser-toolbar button {
+  flex: none;
+  padding: 7px;
+  border-radius: 6px;
+  gap: 3px;
+  font-size: 12px;
+}
+.virtual-address {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  padding-left: 7px;
+  background: #101215;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.virtual-address svg {
+  width: 13px;
+  height: 13px;
+}
+.virtual-address input {
+  flex: 1;
+  width: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 5px 7px 0;
+  font:
+    12px ui-monospace,
+    Consolas,
+    monospace;
+  color: #d6e1ed;
+}
+.preview-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.preview.preview-focused,
+.preview:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: #0c0e11;
+}
+/* Hide surrounding controls without changing the iframe's DOM ancestry.
+   Inert attributes also keep them out of the keyboard focus order. */
+.preview-focus > header,
+.preview-focus > footer,
+.preview-focus > .license-link,
+.preview-focus .source-workbench,
+.preview-focus .divider,
+.preview-focus .output-tabs {
+  visibility: hidden;
+}
+body:has(.preview-focus) {
+  overflow: hidden;
+}
+
+.panes.stacked {
+  grid-template-rows: minmax(300px, 46%) minmax(300px, 1fr);
+  min-height: 610px;
+}
 @media (max-width: 710px) {
-  .panes.stacked.viewing-files {
-    grid-template-rows: minmax(370px, 1fr) minmax(260px, 1fr);
-    min-height: 645px;
+  .panes.stacked {
     height: auto;
+    grid-template-rows: minmax(370px, 1fr) minmax(330px, 1fr);
+    min-height: 710px;
+  }
+  .output-tabs button {
+    padding: 6px 8px;
+  }
+  .browser-toolbar {
+    padding: 5px;
+    gap: 4px;
+  }
+  .browser-toolbar button {
+    padding: 6px;
   }
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep source inspection visible beside Preview/Terminal/Logs tabs, add virtual preview address and explicit artifact reload, preview-only focus/native fullscreen with fallback, and runtime stack details; preserve the active frame and admission boundary (#71).
+
 - Add a collapsible source file explorer and lazy read-only CodeMirror viewer with language colors, line numbers, bounded syntax/style diagnostics and an optional reversible Prettier formatted view; preserve source bytes and preview lifecycle (#36).
 
 - Integrate the proven Nodepod reduced-mode engine into standalone Build and Run for explicitly trusted npm previews, including install/build/test, visible startup, Stop, progress and diagnostics; share the same core with the lab and retain the existing lightweight/admission path (#40).

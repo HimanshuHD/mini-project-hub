@@ -46,7 +46,7 @@ const archive = (name, files) => ({
 });
 const fixture = archive("source-test.zip", {
   "app/index.html": strToU8(
-    "<html><head></head><body><p>Test preview</p></body></html>",
+    "<html><head></head><body><p>Test preview</p><script>console.warn('Preview warning');window.bootToken=Math.random()</script></body></html>",
   ),
   "app/src/main.js": strToU8(original),
   "app/src/App.vue": strToU8(
@@ -137,8 +137,8 @@ try {
       .waitFor({ timeout: 30000 });
     assert.equal(
       await page
-        .getByRole("button", { name: "Console", exact: true })
-        .getAttribute("aria-pressed"),
+        .getByRole("tab", { name: "Preview", exact: true })
+        .getAttribute("aria-selected"),
       "true",
     );
     const preview = await page
@@ -146,8 +146,112 @@ try {
       .elementHandle();
     const before = await preview.contentFrame();
     await before.evaluate(() => (window.instanceToken = "retained"));
-    await page.getByRole("button", { name: "Files", exact: true }).click();
+    const bootToken = await before.evaluate(() => window.bootToken);
+    assert.equal(
+      await page
+        .getByRole("textbox", { name: "Virtual preview address" })
+        .inputValue(),
+      "browser-app://source-test/",
+    );
+    assert.equal(
+      await page
+        .getByRole("textbox", { name: "Virtual preview address" })
+        .getAttribute("readonly"),
+      "",
+    );
+    // Both tab switching and focus mode must preserve the real frame, selection and bytes.
+    await page.getByRole("tab", { name: "Preview", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("log", { name: "Build output" }).waitFor();
+    await page.getByText("Archive ready", { exact: true }).waitFor();
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("log", { name: "Runtime diagnostics" }).waitFor();
+    await page.getByText("Preview warning", { exact: true }).waitFor();
+    assert.equal(
+      await page
+        .getByRole("log", { name: "Runtime diagnostics" })
+        .getByText("Archive ready")
+        .count(),
+      0,
+    );
+    await page.getByRole("tab", { name: "Preview", exact: true }).click();
     assert.equal(await before.evaluate(() => window.instanceToken), "retained");
+    const previousWidth = await preview.boundingBox();
+    const split = await page.getByRole("separator").count();
+    if (split) {
+      const handle = page.getByRole("separator");
+      const old = await handle.getAttribute("aria-valuenow");
+      await handle.focus();
+      await page.keyboard.press("ArrowRight");
+      assert.notEqual(await handle.getAttribute("aria-valuenow"), old);
+      await page.keyboard.press("ArrowLeft");
+    }
+    await page
+      .getByRole("button", { name: "Focus preview", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Exit preview focus" }).waitFor();
+    const box = await page.locator(".preview").boundingBox();
+    assert.ok(
+      box.width >= viewport.width - 1 && box.height >= viewport.height - 1,
+      JSON.stringify(box),
+    );
+    assert.equal(await before.evaluate(() => window.instanceToken), "retained");
+    assert.equal(
+      await page.getByRole("button", { name: "Choose ZIP" }).count(),
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { name: "Focus preview", exact: true })
+      .waitFor();
+    assert.equal(await before.evaluate(() => window.instanceToken), "retained");
+    // Native fullscreen on a standalone Chromium page; explicit exit restores the workspace.
+    if (await page.evaluate(() => document.fullscreenEnabled)) {
+      await page
+        .getByRole("button", { name: "Fullscreen preview", exact: true })
+        .click();
+      await page.waitForFunction(() =>
+        document.fullscreenElement?.classList.contains("preview"),
+      );
+      assert.equal(
+        await before.evaluate(() => window.instanceToken),
+        "retained",
+      );
+      await page.getByRole("button", { name: "Exit preview focus" }).click();
+      await page.waitForFunction(() => !document.fullscreenElement);
+      assert.equal(
+        await before.evaluate(() => window.instanceToken),
+        "retained",
+      );
+    }
+    // Policy denial must fall back to CSS focus; no frame navigation.
+    await page.evaluate(() =>
+      Object.defineProperty(document, "fullscreenEnabled", {
+        configurable: true,
+        value: false,
+      }),
+    );
+    await page
+      .getByRole("button", { name: "Fullscreen preview", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Exit preview focus" }).click();
+    assert.equal(await before.evaluate(() => window.instanceToken), "retained");
+    await page.getByRole("button", { name: "Reload preview" }).click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".preview .bar small")?.textContent === "Passed",
+    );
+    await before.waitForFunction(
+      (token) => window.bootToken && window.bootToken !== token,
+      bootToken,
+    );
+    assert.equal(await before.evaluate(() => window.instanceToken), undefined);
+    assert.equal(
+      await page.getByRole("button", { name: "Build ZIP" }).isEnabled(),
+      true,
+    );
+    assert.equal(await preview.getAttribute("sandbox"), "allow-scripts");
+    assert.ok(previousWidth.width > 0);
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Source ZIP", exact: true }).click();
     const download = await downloadPromise;
@@ -158,14 +262,12 @@ try {
       .getByRole("combobox", { name: "Saved projects" })
       .inputValue();
     assert.ok(saved);
-    await page
-      .locator("input[type=file]")
-      .setInputFiles(
-        archive("new.zip", {
-          "index.html": strToU8("<html>replacement</html>"),
-          "main.js": strToU8("const second=2"),
-        }),
-      );
+    await page.locator("input[type=file]").setInputFiles(
+      archive("new.zip", {
+        "index.html": strToU8("<html>replacement</html>"),
+        "main.js": strToU8("const second=2"),
+      }),
+    );
     await page.getByText("No file selected", { exact: true }).waitFor();
     await page
       .getByRole("button", { name: "View main.js", exact: true })

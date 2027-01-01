@@ -455,3 +455,32 @@ Syntax colors use real language grammars for JS/TS/JSX/TSX, Vue, HTML, CSS, JSON
 - Hub clean install, 46/46 tests and production build passed; standalone clean install, 25/25 tests and build passed.
 - Local Chromium under the repository URL prefix: 1280×800 and 390×844 viewport checks passed (tree, lazy editor, syntax colors, diagnostics, formatting, read-only input, source ZIP byte identity, preview continuity, replacement and saved restore).
 - `npm run build:pages` and `node tests/pages-runner.mjs` validated the independently built runner, packaged source, lazy editor asset and nested URLs. Live GitHub Pages verification remains post-merge; a narrow viewport is not a physical mobile device test.
+
+
+## Tabbed workspace, preview chrome and focus mode (#71) — 1 Jan 2027
+
+The source workspace is independent of output selection. The output area layers three mounted panels; inactive panels are inert and transparent, not removed or set to display:none. The actual preview is laid out during the Nodepod visible startup probe even if the user views terminal output. Build begins on Preview, which shows the existing cover; terminal command output and progressive downloads remain in Terminal, and the same bounded event list supplies Logs with runtime messages, warnings, errors, startup checkpoints and failure stacks. No new command or admission gate is introduced.
+
+```mermaid
+flowchart TD
+  A[Select project] --> B[Source explorer and read-only viewer]
+  A --> C[Build and test through existing engine]
+  C --> D[Preview loader and actual sandbox]
+  C --> E[Terminal progress and command output]
+  C --> F[Logs: diagnostics and runtime console]
+  D --> G{Startup passed?}
+  G -->|Yes| H[Retain preview]
+  G -->|No| I[Failure cover and Logs]
+  H --> J[Focus or fullscreen: same DOM frame]
+  J --> H
+  H --> K[Explicit reload existing artifact]
+  K --> H
+```
+
+The display-only address is generated from the project title and selected engine; it does not reflect arbitrary navigation or hash routes. Reload opens the original built entry in the existing isolated iframe, clearing ephemeral document state; it does not rerun dependencies, build, tests or startup verification, grant admission or rewrite exports. The CSS focus view preserves frame ancestry, split position and source state, with inaccessible surrounding controls. Native Fullscreen API targets the preview section; the dedicated trusted Hub runner iframe alone receives fullscreen permission. Denial falls back to CSS focus. The uploaded app still has the same allow-scripts sandbox and Nodepod CSP. Visible exit and host Escape (browser Escape in native fullscreen) restore the workspace. Browser tabs or embedded containers that block fullscreen retain focus inside the runner viewport. Fullscreen is not a new security boundary.
+
+### Verification
+
+- Hub clean install, 46/46 tests and build; standalone clean install, 27/27 tests and build; Pages assembly and source/build archive verification passed.
+- Local Chromium tests at 1280×800 and 390×844 passed for source viewer regression, keyboard tabs, separated log streams, split adjustment, preview instance continuity, CSS focus/exit, native fullscreen and forced-denial fallback, reload and source ZIP preservation. Mocked Nodepod tests passed for consent, cancellation, viewing Terminal during startup, diagnostics, retained preview/focus, reload without provider reboot and unchanged admission.
+- Local real Pages artifact under /mini-project-hub/ passed the delegated native-fullscreen smoke test from the dedicated Hub route; the trusted runner alone received the permission, consumer sandbox was unchanged and the app instance survived exit. These checks are not live deployment, physical mobile or a real Nodepod provider retest.

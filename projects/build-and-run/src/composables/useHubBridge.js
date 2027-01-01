@@ -15,7 +15,7 @@ export function useHubBridge({ entry, passed, busy, previewFrame, log }) {
       typeof message !== "string"
     )
       return;
-    log("console." + level, message.slice(0, 6000), level);
+    log("console." + level, message.slice(0, 6000), level, "preview");
   }
   function connect(event) {
     if (

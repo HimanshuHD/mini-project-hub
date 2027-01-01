@@ -22,6 +22,10 @@ User confirmed the PR #68 lab fix on Pages. #40 integrates Nodepod 1.11.2 into t
 
 #36 adds Files/Console switching in the current left pane, ZIP/saved-copy source browsing before execution, lazy CodeMirror language highlighting and advisory syntax/whitespace diagnostics, reversible Prettier view formatting, bounded safe reads and independent scrolling. No source mutations, uploaded lint config execution, provider retention or admission changes. Next: runtime file/session lifecycle and the Preview/Terminal/Logs redesign after live verification.
 
+## Tabbed workspace and preview focus · 1 Jan 2027
+
+#71 follows merged #70. Source explorer and read-only viewer remain mounted; the output workspace has Preview/Terminal/Logs tabs, virtual display address and explicit artifact reload. Focus fills the runner; native fullscreen is enabled for the trusted Hub runner host only, with CSS fallback. Tabs and focus preserve the sandbox and execution instance, reload resets document state without commands. Interactive shell, runtime-generated files and route-aware navigation are deferred. See runner runtime architecture. Live Pages smoke test after merge.
+
 ## Snapshot · 30 Dec 2026
 
 - **On main** — PR #7 added the issue-first workflow, #2 added Build and Run and #8 added catalog discovery.
