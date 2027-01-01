@@ -36,7 +36,14 @@ export function useHubBridge({ entry, passed, busy, previewFrame, log }) {
     hub.value?.close();
   });
   function addToHub() {
-    if (!passed.value || busy.value || !entry.value || !hub.value) return;
+    if (
+      !passed.value ||
+      busy.value ||
+      !entry.value ||
+      entry.value.engine === "nodepod" ||
+      !hub.value
+    )
+      return;
     hub.value.postMessage({
       type: "hub:add",
       name: entry.value.name,

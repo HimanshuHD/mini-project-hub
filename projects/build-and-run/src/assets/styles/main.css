@@ -279,3 +279,62 @@ iframe {
     flex: auto;
   }
 }
+
+/* Keep the real sandbox visible during the startup probe, without remounting. */
+.cover.startup-overlay {
+  top: 0;
+  bottom: auto;
+  height: auto;
+  padding: 8px 12px;
+  flex-direction: row;
+  background: #121519ed;
+  pointer-events: none;
+}
+.cover.startup-overlay > svg {
+  width: 20px;
+  height: 20px;
+}
+.cover.startup-overlay strong {
+  font-size: 13px;
+}
+.cover.startup-overlay span {
+  font-size: 11px;
+}
+.foot progress {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  accent-color: var(--green);
+}
+.license-link {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.nodepod-consent {
+  color: inherit;
+  background: #1a1d21;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: min(460px, 90vw);
+}
+.nodepod-consent::backdrop {
+  background: #000a;
+}
+.nodepod-consent h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+.nodepod-consent p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.nodepod-consent a {
+  color: var(--green);
+}
+.consent-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}

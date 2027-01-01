@@ -13,7 +13,17 @@ import { library } from "../services/db.js";
 import { unpack, sourceZip, slugFor } from "../utils/files.js";
 import { buildAndTest } from "../services/buildService.js";
 import { leftMin } from "../utils/layout.js";
-import { instrument } from "../integration/preview.js";
+import { instrument, instrumentArtifact } from "../integration/preview.js";
+import { selectStandaloneEngine } from "../services/engineSelection.js";
+import { createNodepodEngine } from "../services/nodepod/adapter.js";
+import {
+  artifactHTML,
+  probeFixture,
+  showArtifact,
+} from "../services/nodepod/artifact.js";
+import { createConsoleModel } from "../services/nodepod/console-model.js";
+import { formatDiagnostic } from "../services/nodepod/diagnostics.js";
+import { bootNodepod, licenseUrl } from "../services/nodepod/boot.js";
 
 const {
   entry,
@@ -30,12 +40,35 @@ const {
   loading,
   generation,
   working,
+  engine,
+  nodepodFrame,
+  startupVisible,
+  canStop,
+  activity,
 } = storeToRefs(useWorkspaceStore());
 const { container, ratio, dragging, layout, move, key } = useSplitPane();
 const toolbar = ref(),
   consolePane = ref(),
   previewPane = ref();
-let previewTimer, start;
+let previewTimer, start, activeRun, commandLine;
+let stopped = false,
+  destroyed = false;
+const commandOutput = createConsoleModel(300);
+const consentDialog = ref();
+let consentResolver;
+function askNodepodConsent() {
+  return new Promise((resolve) => {
+    consentResolver = resolve;
+    consentDialog.value.showModal();
+  });
+}
+function resolveConsent(approved) {
+  if (!consentResolver) return;
+  const resolve = consentResolver;
+  consentResolver = null;
+  consentDialog.value?.close();
+  resolve(approved);
+}
 const previewHtml = computed(() =>
   entry.value ? instrument(entry.value.html) : "",
 );
@@ -46,7 +79,12 @@ const { hub, addToHub } = useHubBridge({
   previewFrame: () => previewPane.value?.frame,
   log,
 });
-onUnmounted(() => clearTimeout(previewTimer));
+onUnmounted(() => {
+  destroyed = true;
+  resolveConsent(false);
+  clearTimeout(previewTimer);
+  activeRun?.dispose().catch(() => {});
+});
 const slug = computed(() => {
   try {
     return slugFor(name.value);
@@ -60,11 +98,13 @@ function log(title, message = "", kind = "info") {
   const stamp = ((performance.now() - start) / 1000).toFixed(2);
   lines.value.push({ title, message, kind, stamp });
   if (lines.value.length > 600) lines.value.splice(0, 100);
+  const line = lines.value.at(-1);
   if (follow)
     nextTick(() => {
       const el = consolePane.value?.element;
       if (el) el.scrollTop = el.scrollHeight;
     });
+  return line;
 }
 function progress(title, message) {
   phase.value = title;
@@ -76,6 +116,8 @@ function fail(e) {
   failure.value = e.message || String(e);
   passed.value = false;
   loading.value = false;
+  nodepodFrame.value = false;
+  startupVisible.value = false;
   log(phase.value + " failed", failure.value, "error");
 }
 function reset() {
@@ -86,6 +128,14 @@ function reset() {
   passed.value = false;
   staged.value = false;
   loading.value = false;
+  nodepodFrame.value = false;
+  startupVisible.value = false;
+  engine.value = "";
+  canStop.value = false;
+  activity.value = null;
+  commandOutput.reset();
+  commandLine = null;
+  stopped = false;
   generation.value++;
 }
 async function refresh() {
@@ -117,7 +167,7 @@ function loaded() {
   loading.value = false;
   log("Preview ready", entry.value.name, "ok");
 }
-function restore(id) {
+async function restore(id) {
   if (working.value) return;
   reset();
   file.value = null;
@@ -128,11 +178,96 @@ function restore(id) {
       "Saved copy",
       "Rebuild and test before adding this project to the Hub.",
     );
-    preview();
+    if (entry.value.engine === "nodepod") {
+      engine.value = "nodepod";
+      nodepodFrame.value = true;
+      preview();
+      await nextTick();
+      try {
+        showArtifact(
+          previewPane.value.frame,
+          instrumentArtifact(entry.value.html),
+        );
+      } catch (error) {
+        fail(error);
+      }
+    } else preview();
   }
 }
 const paint = () =>
   new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+function nodepodProgress(title, message) {
+  if (destroyed || stopped) return;
+  if (title === "stdout" || title === "stderr") {
+    commandOutput.write(title, message);
+    const snapshot = commandOutput.snapshot();
+    const el = consolePane.value?.element;
+    const follow =
+      !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 36;
+    if (commandLine) commandLine.message = snapshot.text;
+    if (follow)
+      nextTick(() => {
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    activity.value = snapshot.activity;
+    return;
+  }
+  if (title === "Command") {
+    commandOutput.reset();
+    activity.value = null;
+    phase.value = title;
+    detail.value = message;
+    commandLine = log("$ " + message);
+    return;
+  }
+  if (title === "Exit") {
+    commandOutput.message("");
+    if (commandLine) commandLine.message = commandOutput.snapshot().text;
+    commandLine = null;
+    activity.value = null;
+  }
+  progress(title, message);
+}
+function recordEvent(event) {
+  if (destroyed || stopped) return;
+  if (event.kind === "terminal") {
+    log("Execution result", event.result.state + " · " + event.result.revision);
+    for (const error of event.result.cleanupErrors)
+      log("Cleanup warning", error, "warn");
+  }
+  if (event.kind === "check") {
+    const { name, state, diagnostic } = event.check;
+    log(
+      name + ": " + state,
+      diagnostic,
+      state === "failed" ? "error" : state === "passed" ? "ok" : "info",
+    );
+  }
+}
+async function probeVisible(html, signal) {
+  startupVisible.value = true;
+  progress(
+    "Test startup",
+    "Checking the actual preview; keep this tab active.",
+  );
+  await nextTick();
+  const frame = previewPane.value?.frame;
+  if (!frame) throw Error("Preview frame is unavailable");
+  await probeFixture(instrumentArtifact(html), signal, {
+    requireMarker: false,
+    frame,
+    onProgress(message) {
+      if (destroyed || stopped) return;
+      detail.value = message;
+      log("Startup checkpoint", message);
+    },
+  });
+}
+function stop() {
+  stopped = true;
+  canStop.value = false;
+  activeRun?.stop().catch((e) => log("Stop failed", e.message, "error"));
+}
 async function run() {
   if (working.value) return;
   const input = entry.value?.source || file.value;
@@ -152,12 +287,51 @@ async function run() {
     await paint();
     const files = unpack(bytes);
     log("Archive ready", Object.keys(files).length + " files", "ok");
+    engine.value = selectStandaloneEngine(files, bytes.length);
+    let adapter;
+    if (engine.value === "nodepod") {
+      // Never infer permission from engine selection or from a saved project.
+      if (!isSecureContext || typeof Worker !== "function")
+        throw Error(
+          "Nodepod requires a secure browser context with Web Workers.",
+        );
+      unpack(bytes, { strictRoot: true });
+      if (!(await askNodepodConsent()) || destroyed)
+        throw Error("Nodepod execution was not authorized.");
+      nodepodFrame.value = true;
+      await nextTick();
+      adapter = createNodepodEngine({
+        boot: bootNodepod,
+        artifact: artifactHTML,
+        probe: probeVisible,
+        onDiagnostic(record) {
+          if (destroyed || stopped) return;
+          if (record.error)
+            log("Diagnostic", formatDiagnostic(record), "error");
+        },
+      });
+      log("Execution engine", "Nodepod 1.11.2 · reduced mode · preview only");
+    } else log("Execution engine", "Lightweight browser compiler");
     const { html, staged: pending } = await buildAndTest(
       files,
       undefined,
       undefined,
-      progress,
+      adapter ? nodepodProgress : progress,
+      {
+        adapter,
+        onEvent: recordEvent,
+        onRun(run) {
+          activeRun = run;
+          canStop.value = !!adapter;
+          log("Run", run.runId + " · " + run.plan.engine);
+          if (destroyed || stopped) run.stop().catch(() => {});
+        },
+      },
     );
+    canStop.value = false;
+    if (destroyed || stopped) throw Error("Run cancelled");
+    // The Nodepod probe owns the visible iframe. Do not invoke preview() and
+    // initialize the app a second time after the verification succeeds.
     staged.value = pending;
     progress("Save build", "Preparing the browser copy");
     await paint();
@@ -166,6 +340,7 @@ async function run() {
       created: Date.now(),
       name: name.value.trim(),
       html,
+      engine: engine.value,
       source: sourceZip(files),
     };
     passed.value = true;
@@ -176,10 +351,20 @@ async function run() {
     } catch (e) {
       log("Could not save browser copy", e.message, "warn");
     }
-    preview();
+    if (adapter) {
+      log(
+        "Preview ready",
+        "Nodepod checks passed; same sandbox retained.",
+        "ok",
+      );
+    } else preview();
   } catch (e) {
-    fail(e);
+    if (!destroyed) fail(stopped ? Error("Run cancelled") : e);
   } finally {
+    activeRun = null;
+    canStop.value = false;
+    activity.value = null;
+    startupVisible.value = false;
     busy.value = false;
   }
 }
@@ -203,12 +388,49 @@ async function remove() {
 </script>
 <template>
   <main @dragover.prevent @drop.prevent="select($event.dataTransfer.files[0])">
+    <dialog
+      ref="consentDialog"
+      class="nodepod-consent"
+      @cancel.prevent="resolveConsent(false)"
+      aria-labelledby="nodepod-consent-title"
+    >
+      <h2 id="nodepod-consent-title">Run with Nodepod?</h2>
+      <p>
+        This ZIP declares an npm build script. Nodepod downloads dependencies
+        and executes the project's build and test scripts in a browser worker.
+      </p>
+      <p>
+        Run only trusted source without secrets, for personal/noncommercial
+        preview. This is not a security boundary for untrusted code and cannot
+        authorize Hub admission.
+      </p>
+      <p>
+        <a :href="licenseUrl" target="_blank" rel="noopener"
+          >Nodepod license (MIT with Commons Clause)</a
+        >
+      </p>
+      <div class="consent-actions">
+        <button autofocus @click="resolveConsent(false)">Cancel</button>
+        <button class="primary" @click="resolveConsent(true)">
+          Trust and run
+        </button>
+      </div>
+    </dialog>
     <WorkspaceToolbar
       ref="toolbar"
       @restore="restore"
       @select="select"
       @run="run"
+      @stop="stop"
     />
+    <a
+      v-if="engine === 'nodepod'"
+      :href="licenseUrl"
+      class="license-link"
+      target="_blank"
+      rel="noopener"
+      >Nodepod license (MIT with Commons Clause) · Noncommercial preview</a
+    >
     <div
       ref="container"
       class="panes"

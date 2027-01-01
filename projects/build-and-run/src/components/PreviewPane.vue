@@ -12,8 +12,18 @@ import { useWorkspaceStore } from "../stores/workspace.js";
 
 defineProps({ previewHtml: { type: String, required: true } });
 const emit = defineEmits(["loaded", "retry", "browse"]);
-const { entry, working, failure, passed, busy, generation, phase, detail } =
-  storeToRefs(useWorkspaceStore());
+const {
+  entry,
+  working,
+  failure,
+  passed,
+  busy,
+  generation,
+  phase,
+  detail,
+  nodepodFrame,
+  startupVisible,
+} = storeToRefs(useWorkspaceStore());
 const frame = ref();
 defineExpose({ frame });
 </script>
@@ -34,7 +44,16 @@ defineExpose({ frame });
     </div>
     <div class="screen" :aria-busy="working">
       <iframe
-        v-if="entry && !busy && !failure"
+        v-if="nodepodFrame"
+        :key="'nodepod-' + generation"
+        sandbox="allow-scripts"
+        referrerpolicy="no-referrer"
+        ref="frame"
+        @load="emit('loaded')"
+        title="Local project preview"
+      ></iframe>
+      <iframe
+        v-else-if="entry && !busy && !failure"
         :key="generation"
         sandbox="allow-scripts"
         referrerpolicy="no-referrer"
@@ -43,7 +62,12 @@ defineExpose({ frame });
         @load="emit('loaded')"
         title="Local project preview"
       ></iframe>
-      <div class="cover" v-if="working" role="status">
+      <div
+        class="cover"
+        :class="{ 'startup-overlay': startupVisible }"
+        v-if="working"
+        role="status"
+      >
         <LoaderCircle class="spin" /><strong>{{ phase }}</strong
         ><span>{{ detail }}</span>
       </div>

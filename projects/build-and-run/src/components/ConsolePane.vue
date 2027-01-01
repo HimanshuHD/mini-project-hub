@@ -4,13 +4,18 @@ import { storeToRefs } from "pinia";
 import { Terminal } from "lucide-vue-next";
 import { useWorkspaceStore } from "../stores/workspace.js";
 
-const { lines, passed, staged } = storeToRefs(useWorkspaceStore());
+const { lines, passed, staged, engine, activity } =
+  storeToRefs(useWorkspaceStore());
 const logbox = ref();
 defineExpose({ element: logbox });
 </script>
 <template>
   <section class="console">
-    <div class="bar"><Terminal />Console<small>Browser runtime</small></div>
+    <div class="bar">
+      <Terminal />Console<small>{{
+        engine === "nodepod" ? "Nodepod 1.11.2 · reduced" : "Browser runtime"
+      }}</small>
+    </div>
     <div
       ref="logbox"
       class="logs"
@@ -38,6 +43,16 @@ defineExpose({ element: logbox });
           </div>
         </div>
       </div>
+    </div>
+    <div class="foot" v-if="activity" role="status">
+      {{ activity.label }}
+      <progress v-if="activity.value === null" aria-label="Command progress" />
+      <progress
+        v-else
+        :value="activity.value"
+        max="100"
+        aria-label="Command progress"
+      />
     </div>
     <div class="foot" v-if="passed && staged">
       npm tests pending · Run locally before admission.

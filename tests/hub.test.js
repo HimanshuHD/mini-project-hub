@@ -29,7 +29,7 @@ test("build samples, import, preview, download and delete", async (t) => {
   const bundled = await discover();
   const body = process.env.TEST_ZIP
     ? await readFile(process.env.TEST_ZIP)
-    : bundled[0].zip;
+    : bundled.find(({ meta }) => meta.id === "orbit").zip;
   const { id } = await (await api("?name=Test", "POST", body)).json();
   for (let i = 0; i < 240; i++) {
     const list = await (await api()).json();
@@ -38,6 +38,16 @@ test("build samples, import, preview, download and delete", async (t) => {
     if (list.every((p) => p.url)) {
       for (const p of list)
         assert.match(await (await fetch(p.url)).text(), /html/i);
+      const runner = list.find((p) => p.catalogId === "build-and-run");
+      assert.match(
+        runner.log,
+        /Independent Required runner install, tests and build passed/,
+      );
+      const runnerResponse = await fetch(runner.url);
+      assert.match(
+        runnerResponse.headers.get("content-security-policy"),
+        /worker-src 'self' blob:/,
+      );
       assert.equal((await api(id + "/dist")).status, 200);
       assert.equal((await api(id, "DELETE")).status, 200);
       return;

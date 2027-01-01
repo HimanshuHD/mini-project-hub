@@ -40,3 +40,17 @@ export function instrument(html) {
     (head) => head + "<script>(" + relay.toString() + ")()</script>",
   );
 }
+
+// Nodepod artifacts already have a restrictive CSP. Keep it before every
+// injected diagnostic/console script, and leave the exported HTML unchanged.
+export function instrumentArtifact(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const policy = doc.querySelector(
+    'meta[http-equiv="Content-Security-Policy" i]',
+  );
+  if (!policy) throw Error("Nodepod artifact is missing its preview policy");
+  const script = doc.createElement("script");
+  script.textContent = "(" + relay.toString() + ")()";
+  policy.after(script);
+  return "<!doctype html>" + doc.documentElement.outerHTML;
+}

@@ -13,11 +13,14 @@ const { entry, working, passed, failure } = storeToRefs(useWorkspaceStore());
     <button
       v-if="connected"
       class="primary"
-      :disabled="working || !passed"
+      :disabled="working || !passed || entry.engine === 'nodepod'"
       @click="emit('add')"
     >
       <Plus />Add to Mini Hub
     </button>
+    <span v-if="entry.engine === 'nodepod'" class="foot"
+      >Nodepod preview only · Hub admission unchanged</span
+    >
     <button
       :disabled="working"
       @click="emit('download', entry.source, '-source')"

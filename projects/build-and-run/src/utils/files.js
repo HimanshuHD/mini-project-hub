@@ -38,7 +38,7 @@ export function readZip(bytes) {
   if (bytes.length > 50 * 1024 ** 2) throw Error("Maximum ZIP size is 50 MB.");
   return unzipSync(bytes, { filter: fileFilter() });
 }
-export function unpack(bytes) {
+export function unpack(bytes, { strictRoot = false } = {}) {
   const entries = readZip(bytes);
   const roots = Object.keys(entries)
     .filter((k) => /(^|\/)index\.html$/.test(k))
@@ -46,6 +46,8 @@ export function unpack(bytes) {
   const root = roots.find((r) => roots.every((x) => x.startsWith(r)));
   if (root === undefined)
     throw Error("Select one project containing index.html.");
+  if (strictRoot && Object.keys(entries).some((path) => !path.startsWith(root)))
+    throw Error("ZIP contains files outside its project root.");
   return Object.fromEntries(
     Object.entries(entries)
       .filter(([k]) => k.startsWith(root))

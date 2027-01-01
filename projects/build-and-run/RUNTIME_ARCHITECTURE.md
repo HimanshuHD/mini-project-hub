@@ -39,7 +39,7 @@ Keep the detected publishing runtime separate from the execution engine. A Vite 
 | `stop()` / `dispose()` | Abort signal, stop adapter, release preview and dispose once; late preview released before teardown |
 | `buildAndTest(...)` | Compatibility facade copies the inert HTML and disposes the transient engine; UI keeps its own sandbox and admission gate |
 
-The browser engine is the only production adapter. It uses the existing lazy compiler and abortable sandbox startup probe; a declared npm test remains deferred. Cancellation is cooperative: an in-progress WebAssembly compile cannot be forcibly interrupted and stop waits for the adapter to settle. No Stop control, provider selection, catalog launch UI, registry access, persistent approval token or process isolation is added in this slice. A future adapter must cooperate with AbortSignal and implement its own resource cleanup, timeouts, output/permissions policy and bounded shutdown. Existing HTML preview ownership remains with the UI; the thin facade does not expose a long-lived runtime session to it yet.
+At the #30 baseline the browser engine was the only production adapter. It uses the existing lazy compiler and abortable sandbox startup probe; a declared npm test remains deferred. Cancellation is cooperative: an in-progress WebAssembly compile cannot be forcibly interrupted and stop waits for the adapter to settle. No Stop control, provider selection, catalog launch UI, registry access, persistent approval token or process isolation is added in this slice. A future adapter must cooperate with AbortSignal and implement its own resource cleanup, timeouts, output/permissions policy and bounded shutdown. Existing HTML preview ownership remains with the UI; the thin facade does not expose a long-lived runtime session to it yet.
 
 ### Implemented run lifecycle
 
@@ -232,6 +232,8 @@ flowchart TD
 
 ### Nodepod reduced-mode experiment (#57)
 
+Historical evidence below describes the lab before the #40 limited standalone integration; see the latest decision and flow at the end of this document.
+
 The independent repository lab pins `@r1ck404/nodepod@1.11.2` and uses the same run contract, with a separate relative-base Pages artifact at `/mini-project-hub/experiments/nodepod/`. It is opt-in, absent from the catalog and standalone runner export. The workflow packages source-only fixtures but never executes their npm commands in CI. Users explicitly select a bundled reviewed fixture; no arbitrary ZIP, credentials, project registration, persistence or admission. Vanilla remains on the lightweight compiler. Registry access is required; Nodepod's package cache is configured in memory and snapshot caching is disabled. This is a feasibility lab, not a security isolation boundary.
 
 ```mermaid
@@ -392,3 +394,36 @@ flowchart TD
 Uploaded projects have a 55 s child observation budget, 60 s parent deadline, and 65 s execution adapter guard; built-in reviewed fixtures retain their original 8.5 s child and 12 s parent budgets. The bridge reports started, loaded and periodic progress with elapsed time, visibility, mount child count, readiness marker and bounded diagnostics. The latest heartbeat replaces the previous heartbeat in retained logs so build/install diagnostics remain available. The preview panel stays visible during startup, and Stop cancels the probe. Keep the browser tab active while verifying. Existing opaque sandbox, message validation, fatal error, exact marker for reviewed fixtures, and upload content-smoke requirements remain enforced. No startup success is inferred merely from a build or a loaded bridge.
 
 Local final integrated run `f5e9ba80-9561-4d13-8af1-309f2a3a2530` on the unchanged user ZIP passed build and startup (1590 modules, 20.72 s command, Vite 9.50 s, extraction 38 ms, startup 1.76 s). The retained opaque preview reported the storyboard's own readiness flag and an actual 1080 x 1920 canvas. Local Chromium used software WebGL and the same test-only certificate-validating relay described above; neither is shipped. Six real-browser regressions cover a 13.5 s delayed upload, retained iframe, strict reviewed marker, runtime error, navigation, cancellation and last-checkpoint timeout evidence (retention and delayed startup share a test). Mocked desktop/mobile tests verify manual and automatic retained preview identity. Run `CHROMIUM_PATH=<chromium> node startup.browser.mjs` from the lab for the synthetic browser checks. Live Windows Pages startup, every feature of the storyboard and other uploaded apps remain unverified. The user source is not committed and the production engine/admission policy is unchanged.
+
+
+## Standalone Nodepod integration (#40) — 31 Dec 2026
+
+User confirmed PR #68 works on live Pages with the original storyboard upload. The user approved using the proven path inside Build and Run while postponing the file viewer, Preview/Terminal/Logs tabs and interactive terminal. This is a limited personal/noncommercial preview adoption; #33–34 provider/license/resource approval, #43 admission integration, #49 on-demand Hub migration and #41 dev server lifecycle remain open. No commercial or untrusted-code use is authorized.
+
+```mermaid
+flowchart TD
+  A[Choose ZIP in Build and Run] --> B[Filter and analyze normalized source]
+  B --> C{Supported requirements}
+  C -->|Lightweight| D[Existing esbuild compiler]
+  C -->|Single npm project with build| E[Explicit trusted source consent]
+  C -->|Unsupported| F[Actionable failure or local alternative]
+  E -->|Decline| F
+  E -->|Accept| G[Lazy Nodepod reduced-mode worker]
+  G --> H[Install with lock or without lock]
+  H --> I[Dependency compatibility audit]
+  I --> J[Real npm run build]
+  J --> K[Real npm test if declared]
+  K --> L[Extract confined single-entry artifact]
+  L --> M[Verify actual visible opaque sandbox]
+  M --> N[Retain sandbox and save preview]
+  D --> O[Existing startup and admission checks]
+  N --> P[Source and build exports; no Hub admission]
+```
+
+The selector is standalone-only: existing lightweight projects without a build script continue using the compiler, supported npm projects with a build script use Nodepod following consent, ambiguous/native/host/workspace/unsupported package manager inputs fail with a local alternative. The adapter runs fixed command arguments, uses npm ci for v2/v3 source locks or npm install for unlocked sources, skips install hooks, retains exact scoped Vite/React compatibility checks, and records real exit and startup checks. No fallback after a failed Nodepod command. Source normalization keeps the existing secret/path/dependency filtering; Nodepod adds stricter single-root and size constraints (20 MiB ZIP, 1,500 selected files, 50 MiB selected expanded bytes). Generated lockfiles and installed-package edits remain disposable. The source export contains filtered original bytes, not runtime dependencies.
+
+The actual preview iframe is retained across successful startup, with previous upload 55/60/65 second limits and opaque sandbox/CSP. The loader covers install/build; startup shows a compact status overlay while the same real frame mounts. The terminal model coalesces progress redraws and provides bounded command output and failure stacks. Stop cancels an in-progress Nodepod run; the existing lightweight path remains cooperative. Saved Nodepod copies remain preview-only, even after restore/rebuild. Both the footer and Hub bridge disallow Nodepod admission. The experimental manual workspace is intentionally not migrated yet. Browser execution of trusted scripts is still not a hostile-code sandbox.
+
+The pinned provider is a dependency only of the runner and lab; Vite emits a relative-base worker and intact license text asset. The Pages builder and local Hub server build the reviewed Required runner independently using its own package lock/scripts; arbitrary local API imports cannot trigger this trusted build path. Local Required runner preview allows its own worker script; no change to generic uploaded-app worker policy. Source/build ZIPs include the required standalone modules and built assets. Existing consumer builds remain transitional.
+
+Local integrated embedded runner test with the unchanged shorts-storyboard-studio ZIP: 134 dependencies, npm install 9.3 s, Vite 6.4.6 build 9.73 s (1590 modules), command exit 0, startup passed at approximately 35.03 s from click (about 1.82 s after startup check), IndexedDB save, retained opaque preview reported the app readiness flag and 1080 x 1920 canvas. No npm test declared. Test used Chromium 158 headless/software WebGL and a test-only certificate-validating relay of public registry/CDN GETs; not shipped. Live deployed standalone/embedded Windows test is pending. Unit tests and browser regression checks do not establish all features or physical device compatibility.

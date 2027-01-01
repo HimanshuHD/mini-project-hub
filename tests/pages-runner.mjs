@@ -28,6 +28,9 @@ for (const entry of [
   "src/services/projectAnalyzer.js",
   "src/services/runtimeContract.js",
   "src/services/browserEngine.js",
+  "src/services/nodepod/boot.js",
+  "src/services/nodepod/adapter.js",
+  "tests/nodepod.test.js",
   "tests/runner.test.js",
 ])
   assert.ok(sourceFiles[entry], entry);
@@ -51,6 +54,16 @@ for (const path of paths)
 assert.ok(
   paths.some((path) => path.endsWith(".wasm")),
   "WebAssembly compiler asset missing",
+);
+assert.ok(
+  paths.some((path) => /__worker__-.*\.js$/.test(path)),
+  "Nodepod worker missing",
+);
+const license = paths.find((path) => /nodepod-LICENSE-.*\.txt$/.test(path));
+assert.ok(license, "Nodepod license missing");
+assert.match(
+  Buffer.from(built[license]).toString(),
+  /Commons Clause License Condition/,
 );
 for (const name of [...Object.keys(sourceFiles), ...paths])
   assert.ok(!name.split("/").includes("node_modules"), name);

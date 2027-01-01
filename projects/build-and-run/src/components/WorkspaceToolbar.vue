@@ -5,8 +5,9 @@ import { Terminal, Upload, Play } from "lucide-vue-next";
 import { useWorkspaceStore } from "../stores/workspace.js";
 import meta from "../../project.json";
 
-const { entry, items, file, name, working } = storeToRefs(useWorkspaceStore());
-const emit = defineEmits(["restore", "select", "run"]);
+const { entry, items, file, name, working, canStop } =
+  storeToRefs(useWorkspaceStore());
+const emit = defineEmits(["restore", "select", "run", "stop"]);
 const picker = ref();
 function choose() {
   picker.value?.click();
@@ -55,5 +56,6 @@ defineExpose({ choose });
     >
       <Play />{{ entry ? "Rebuild and test" : "Build and test" }}
     </button>
+    <button v-if="canStop" @click="emit('stop')">Stop</button>
   </header>
 </template>

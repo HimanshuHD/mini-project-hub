@@ -8,7 +8,7 @@ Adopt the [Hub-wide on-demand architecture](https://github.com/HimanshuHD/mini-p
 
 **Multi-engine decision (approved 31 Dec 2026):** retain the lightweight esbuild WebAssembly engine for compatible frontend projects; evaluate WebContainers for dependency-based Node.js projects; retain an explicitly authorized local Node.js companion for host-specific workloads. Select more capable runtimes only when the project requires them and the environment supports them. The architecture direction is approved, but provider adoption and hosting are not yet approved; #34 records the final evidence-based decision. Start with a WebContainers feasibility study. Reserve native dependencies, host networking and persistent servers for an explicitly approved local environment.
 
-The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. [PR #54](https://github.com/HimanshuHD/mini-project-hub/pull/54) adds source analysis; [PR #55](https://github.com/HimanshuHD/mini-project-hub/pull/55) adds the common runtime contract and first browser adapter. Additional engines, provider choices and on-demand consumer launches remain proposals. The Hub owns project registration, catalog publication and navigation. Build and Run owns the execution experience, reusable checks and temporary application lifecycle.
+The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-hub/pull/17) is the baseline. [PR #54](https://github.com/HimanshuHD/mini-project-hub/pull/54) adds source analysis; [PR #55](https://github.com/HimanshuHD/mini-project-hub/pull/55) adds the common runtime contract and first browser adapter. The #40 increment integrates Nodepod 1.11.2 as an explicitly authorized personal/noncommercial npm preview path, without approving general provider adoption, consumer on-demand launches or Hub admission. The Hub owns project registration, catalog publication and navigation. Build and Run owns the execution experience, reusable checks and temporary application lifecycle.
 
 ## Technology stack and deployment boundary
 
@@ -22,9 +22,10 @@ The [workspace delivered in PR #17](https://github.com/HimanshuHD/mini-project-h
 | Archives and local storage | fflate, mrmime, IndexedDB |
 | Testing | Node test runner; Hub Playwright integration |
 | Tooling runtime | Node 22.13+ on 22.x or Node 24+; npm lockfile |
-| Future execution providers | Browser Node candidate and opted-in local Node; selection remains in Phase 1 |
+| Browser npm preview | Nodepod 1.11.2, reduced mode; opt-in trusted noncommercial static artifacts |
+| Future execution providers | WebContainers and opted-in local Node; general provider approval remains #33–34 |
 
-Exact dependencies live in the runner's [package.json](package.json) and [lockfile](package-lock.json). The existing Pinia dependency now manages workspace state. No new runtime provider or router is introduced in this first infrastructure slice; the independent runner remains a single view until navigation is needed.
+Exact dependencies live in the runner's [package.json](package.json) and [lockfile](package-lock.json). The existing Pinia dependency now manages workspace state. The independent runner remains a single view. Nodepod extends execution without a file/terminal/log workspace redesign.
 
 The Pages builder now executes the runner as an independent package from the same reviewed source archive that is delivered for download.
 
