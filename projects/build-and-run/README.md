@@ -9,11 +9,19 @@ Build and Run is the Mini Project Hub's required preview tool. It also runs as a
 ## Try a project
 
 1. Select **Choose ZIP** or drag a ZIP into the workspace. Include one project with an index.html entry. A wrapper folder is fine. Omit node_modules.
-2. Check the suggested project title and select **Build and test**.
+2. The **Files** panel opens immediately. Expand a folder or select a file to inspect it; no file is selected by default. Switch to **Console** if needed. Check the project title and select **Build and test** (the console opens automatically).
 3. Follow extraction, compilation and the startup test in **Console**. The right pane shows the active operation, then the running app. On failure, read the last error and retry or choose a corrected ZIP.
 4. Use **Saved projects** to reopen a browser copy. Select **Rebuild and test** to verify again. Only the existing lightweight route can initiate Hub admission.
 
 Drag the divider or use the arrow keys, Home and End while it has focus. The console keeps at least 300 px and the preview 360 px. Double-click to restore 40/60. Below 674 px of available pane width the preview moves beneath the console.
+
+## Inspect a project's source
+
+The left pane has **Files** and **Console** controls. Files shows the filtered source tree of the selected ZIP or saved copy before any code runs. Select a file for a read-only CodeMirror viewer with line numbers, folding, word wrap, and syntax colors for keywords, strings, comments, numbers, tags, functions, types and attributes. Supported highlighting includes JavaScript/JSX, TypeScript/TSX, Vue, HTML, CSS, JSON, Markdown and YAML; SCSS/Less use approximate CSS highlighting. Other UTF-8 files are plain text.
+
+**Format view** lazily runs the pinned Prettier browser parser with built-in defaults, on a temporary display copy only (128 KiB input limit). **Original** restores the original presentation. Syntax diagnostics and simple trailing-whitespace/final-newline hints are advisory and clickable; no project ESLint config, plugins or scripts execute, and the viewer does not perform type checking. Syntax parsing is bounded, and unsupported languages or incomplete scans report their limitation. The read-only viewer accepts up to 256 KiB of UTF-8 text; binary or larger files show a notice rather than being rendered. The filtered source bytes, build input, saved ZIP and admission checks are unchanged by formatting or viewing.
+
+The console and application preview remain available; Build and test selects Console while running. Runtime-generated files, interactive commands, and Preview/Terminal/Logs tabs are future increments. Browser unit checks: from Hub root after building the runner, run `CHROMIUM_PATH=<chromium> node projects/build-and-run/tests/sourceExplorer.browser.mjs` (repository-only Playwright check).
 
 ## What runs today
 

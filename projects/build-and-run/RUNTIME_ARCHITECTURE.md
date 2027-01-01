@@ -427,3 +427,31 @@ The actual preview iframe is retained across successful startup, with previous u
 The pinned provider is a dependency only of the runner and lab; Vite emits a relative-base worker and intact license text asset. The Pages builder and local Hub server build the reviewed Required runner independently using its own package lock/scripts; arbitrary local API imports cannot trigger this trusted build path. Local Required runner preview allows its own worker script; no change to generic uploaded-app worker policy. Source/build ZIPs include the required standalone modules and built assets. Existing consumer builds remain transitional.
 
 Local integrated embedded runner test with the unchanged shorts-storyboard-studio ZIP: 134 dependencies, npm install 9.3 s, Vite 6.4.6 build 9.73 s (1590 modules), command exit 0, startup passed at approximately 35.03 s from click (about 1.82 s after startup check), IndexedDB save, retained opaque preview reported the app readiness flag and 1080 x 1920 canvas. No npm test declared. Test used Chromium 158 headless/software WebGL and a test-only certificate-validating relay of public registry/CDN GETs; not shipped. Live deployed standalone/embedded Windows test is pending. Unit tests and browser regression checks do not establish all features or physical device compatibility.
+
+
+## Source explorer and read-only code viewer (#36) — 1 Jan 2027
+
+The viewer is a source-only workspace increment, independent of the execution engine. Source ZIP selection and saved-copy restore immediately inspect the same normalized, filtered archive format used for builds. No provider boot or command is started by inspection. The transient tree is directory-first and collapsible, with no selected file initially. A versioned asynchronous read is discarded if the selected input changes; invalid, binary, oversized and conflicting paths do not publish partial viewer state. Source text decoding is bounded to 256 KiB; formatting to 128 KiB UTF-8; unknown text types are plain text.
+
+```mermaid
+flowchart TD
+  A[Select or restore ZIP] --> B[Existing filtered archive reader]
+  B --> C[Transient normalized source tree]
+  C --> D[Select source file]
+  D --> E{Bounded valid UTF-8?}
+  E -->|No| F[Show file notice]
+  E -->|Yes| G[Lazy read-only CodeMirror]
+  G --> H[Syntax colors and advisory diagnostics]
+  G --> I[Optional Prettier formatted display copy]
+  I --> J[Original view]
+  B --> K[Explicit Build and test]
+  K --> L[Existing engine contract and preview]
+```
+
+Syntax colors use real language grammars for JS/TS/JSX/TSX, Vue, HTML, CSS, JSON, Markdown and YAML; SCSS/Less have approximate CSS highlighting, without a misleading syntax gate. Built-in parser error ranges and trailing-whitespace/missing-newline hints are capped and advisory. There is no type checking, project ESLint config evaluation or lint-based admission gate. Prettier loads pinned browser parsers on demand and never executes uploaded configuration or source; formatted text is discarded on selection change and never changes the byte map, checks, saved source or exports. The existing console stays mounted and Build and test selects it; source inspection never remounts the application preview. Runtime-generated files and the editable terminal/Preview/Terminal/Logs redesign remain later increments.
+
+### Verification
+
+- Hub clean install, 46/46 tests and production build passed; standalone clean install, 25/25 tests and build passed.
+- Local Chromium under the repository URL prefix: 1280×800 and 390×844 viewport checks passed (tree, lazy editor, syntax colors, diagnostics, formatting, read-only input, source ZIP byte identity, preview continuity, replacement and saved restore).
+- `npm run build:pages` and `node tests/pages-runner.mjs` validated the independently built runner, packaged source, lazy editor asset and nested URLs. Live GitHub Pages verification remains post-merge; a narrow viewport is not a physical mobile device test.
